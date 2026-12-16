@@ -1,22 +1,45 @@
 # Finance Agent
 
-**面向黄金现货、COMEX 期货与期权的本地研究工作台**
+[English](README.md) · **简体中文** · [快速启动](#快速启动) · [公报解析示例](#公报解析示例) · [系统架构](#系统架构) · [发布记录](CHANGELOG.md)
 
-[English](README.md) · [快速启动](#快速启动) · [系统架构](#系统架构) · [发布记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
+[![CI](https://github.com/zhangxinxixx/finance-agent-oss/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zhangxinxixx/finance-agent-oss/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zhangxinxixx/finance-agent-oss)](https://github.com/zhangxinxixx/finance-agent-oss/releases/latest)
+[![License](https://img.shields.io/badge/License-MIT-16705c)](LICENSE)
 
-[![CI](https://github.com/zhangxinxixx/finance-agent-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangxinxixx/finance-agent-oss/actions/workflows/ci.yml)
-![Python 3.11](https://img.shields.io/badge/Python-3.11-326b92)
-![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-426577)
+**Finance Agent 是一套可在本地部署的黄金投研平台。** 宏观与衍生品研究人员可以将现货黄金（XAUUSD）、COMEX 黄金期货（GC）和黄金期权（OG）的行情与美国经济数据、货币政策事件和资金持仓对照分析。
 
-读一份黄金研报时，可以从结论回到当时的证据，核对**市场发生了什么变化、哪些数据支持判断、报告发布时已经知道什么**。系统保留观测时间、快照和报告版次，方便比较不同日期的判断。桌面界面使用简体中文。
+平台按研报的截止时间保存数据快照。复盘时，可以回查**当时可用的数据、引用的公报版次和判断依据**，再与后续行情对照。刷新行情不会改写原报告。
 
-![CME 黄金期权工作台，展示合成样本的持仓量分布和关键行权价](docs/images/options-synthetic.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/options-synthetic.png">
+  <img src="docs/images/options-synthetic-light.png" alt="CME 黄金期权工作台，按到期月和行权价展示看涨、看跌持仓及其变化">
+</picture>
 
-*深色主题的期权工作台。浏览器回放使用[合成接口样本](apps/frontend-web/scripts/fixtures/cme-quality-context.json)，图中三个行权价仅用于测试。首次启动时数据库为空。*
+*图 1　黄金期权持仓分布（合成演示数据）。上方的 539,313 张覆盖两个到期月的全部行权价。柱状图只显示以 4,200 美元/盎司为中心、上下各 200 美元的区间。*
+
+## 研究流程
+
+以复盘一次美联储利率决议为例。先确定事件发布时间，再对照黄金、美元和实际利率的变化。随后检查当时已经公布的资金持仓和期权数据，最后回到原版报告，核对哪些证据支持判断、哪些条件会使判断失效。
+
+| 研究环节 | 工作台入口 | 核对内容 |
+| --- | --- | --- |
+| 事件与宏观 | [事件与情报](http://127.0.0.1:8765/event-flow) · [宏观利率](http://127.0.0.1:8765/rates-dollar) | 经济数据发布时间、政策预期、实际利率与美元的观测时点 |
+| 行情与持仓 | [行情](http://127.0.0.1:8765/market-monitor) | 跨资产走势、黄金订单流、GLD 基金持仓和 CFTC 持仓报告的统计日期 |
+| 期权结构 | [CME 期权](http://127.0.0.1:8765/cme-options) | 初步与终版公报、到期月范围、逐档持仓与成交量、月度合计核验 |
+| 研判与溯源 | [综合分析](http://127.0.0.1:8765/dashboard/analysis) · [报告](http://127.0.0.1:8765/reports) | 宏观日报、周报与日内研究的主要驱动、竞争解释、数据缺口和同版证据 |
+| 模拟复盘 | [策略](http://127.0.0.1:8765/strategy) | 原计划的触发条件、失效条件、模拟执行记录与后续表现 |
+
+### 数据与模型的分工
+
+期权持仓量和成交量来自公报。隐含波动率（IV）与 Gamma 敞口（GEX）属于模型估算，其中带方向的 GEX 依赖仓位假设，无法据此确认做市商的真实头寸。
+
+配置语言模型后，系统可辅助撰写和复核研报。数值计算、数据对账与发布资格由后端程序判定。
 
 ## 快速启动
 
-在 Linux 或 WSL2 中使用普通用户运行。需要 Git、[uv](https://docs.astral.sh/uv/)、Node.js 22、pnpm 10.33.2 和 PostgreSQL 16 服务端工具。Ubuntu 24.04 对应的软件包为 `postgresql-16` 和 `libpq-dev`。确认 `pg_config --bindir` 返回的目录里有 `initdb` 和 `pg_ctl`。首次运行会按需下载 Python 3.11、安装锁定的依赖并构建前端。
+工作台采用简体中文桌面界面。首次启动会创建独立空库，无需 API 密钥、模型账号、Redis 或外部调度服务。**首次打开时，行情、持仓和报告为空。** 截图来自独立的演示环境，接入数据并运行对应任务后才能在本机看到自己的结果。
+
+在 Linux 或 WSL2 上使用普通用户，准备 Git、[uv](https://docs.astral.sh/uv/)、Node.js 22、pnpm 10.33.2 和 PostgreSQL 16 服务端工具。Ubuntu 24.04 可安装 `postgresql-16` 和 `libpq-dev`，并确认 `pg_config --bindir` 返回的目录包含 `initdb` 和 `pg_ctl`。
 
 ```bash
 git clone https://github.com/zhangxinxixx/finance-agent-oss.git
@@ -24,68 +47,73 @@ cd finance-agent-oss
 ./scripts/quickstart.sh
 ```
 
-看到 Uvicorn 启动后，打开[黄金市场总览](http://127.0.0.1:8765/dashboard)。可在[就绪检查](http://127.0.0.1:8765/ready)确认数据库状态，也可以浏览[交互式 API 文档](http://127.0.0.1:8765/docs)。若端口被占用，改用 `PORT=8877 ./scripts/quickstart.sh`。
+脚本会按需下载 Python 3.11、安装锁定版本的依赖、构建前端并初始化数据库。首次安装需要联网。
 
-- 前端和 API 只监听本机。脚本使用独立的 PostgreSQL 数据目录和 Unix 套接字，首次启动自动执行 Alembic 迁移。按 Ctrl+C 停止两个进程，数据留在 `.quickstart/`，下次启动继续使用。
-- 快速启动无需 API 密钥、共享数据库、Redis、模型或调度器。新库会显示缺失的观测和未接通的调度来源。启动脚本不会自动采集、安排模型调用或下单。
-- 如需接入自己的数据，参考[环境变量模板](.env.example)和[开发配置](#开发配置)。请勿向仓库提交凭据。
+- 打开[黄金市场总览](http://127.0.0.1:8765/dashboard)。[就绪检查](http://127.0.0.1:8765/ready)返回 `ready` 表示数据库已就绪，接口说明见 [API 文档](http://127.0.0.1:8765/docs)。
+- 按 Ctrl+C 停止应用和数据库。再次启动会复用 `.quickstart/` 中的本地数据。端口冲突时可用 `PORT=8877 ./scripts/quickstart.sh`，并相应修改访问地址。
+- 快速启动不会自动采集、连接个人模型账号或启动定时任务。接入自己的数据源请参考[开发与配置](#开发与配置)。
 
-### 离线跑通一次期权解析
+## 公报解析示例
 
-完成安装后，在仓库根目录打开另一个终端执行以下命令。解析器会把合成测试公报转换成 JSON 和 CSV，写入新的临时目录。
+只需 Git 和 uv 即可试用解析器。在公开仓库根目录运行以下命令，读取[合成的 PG64 黄金期权公报](tests/fixtures/cme_repository/README.md)，在临时目录生成 JSON 和 CSV。首次获取 Python 和 PyMuPDF 需要网络，解析过程无需行情服务或数据库。
 
 ```bash
-.venv/bin/python scripts/parse_cme_pdf.py \
+uv run --no-project --python 3.11 --with pymupdf==1.27.2.3 \
+  python scripts/parse_cme_pdf.py \
   --pdf tests/fixtures/cme_repository/Section64_Metals_Option_Products_2026-05-06.pdf \
   --product OG --expiries JUN26,JUL26 --out-dir "$(mktemp -d)"
 ```
 
-预期得到 **1,963 条明细、4 组汇总**。打开 JSON，可以按两个到期月分别核对看涨、看跌合约。该命令不会写入应用数据库。
+终端会打印输出路径。预期结果为 **1,963 条明细、4 组汇总**，分别对应 6 月和 7 月的看涨与看跌合约。
 
-## 工作台导览
+在 JSON 的 `detail_rows` 中找到 `JUN26`、`CALL`、行权价 `4700` 的记录。该合约的电子盘成交量为 2 张，场内公开喊价成交量为 0 张，私下协商交易量（PNT）为 100 张，合计 **102 张**。这 100 张大宗交易（Block）已计入 PNT，再加一次就会重复计算。可在 `notes.monthly_total_reconciliation` 查看明细与公报合计的核验结果。
 
-| 入口 | 可以核对的内容 |
-| --- | --- |
-| [行情](http://127.0.0.1:8765/market-monitor) | 同期黄金、利率、美元、资金持仓与政策预期，各数据源的观测时点 |
-| [研究](http://127.0.0.1:8765/dashboard/analysis) | 宏观驱动、竞争解释、市场风险周报，以及需要改变判断的条件 |
-| [CME 期权](http://127.0.0.1:8765/cme-options) | 到期月、行权价、持仓、成交、波动率和公报对账。带符号的 Gamma 是仓位假设下的代理值 |
-| [策略](http://127.0.0.1:8765/strategy) | 情景条件、模拟结果和证据缺口 |
-| [报告](http://127.0.0.1:8765/reports) | 指定版次的报告、输入快照和来源 |
-| [调度与 DAG](http://127.0.0.1:8765/scheduler) | 从采集到交付逐步定位缺失输入或失败任务 |
-
-![浅色主题的任务依赖图，独立启动时未连接外部调度器](docs/images/task-map.png)
+这份样本标记为初步公报（`PRELIM`），与图 1 的演示数据独立。解析命令只输出文件，不会向工作台写入报告。
 
 ## 系统架构
 
-![从数据采集、快照与对账，到 API 和浏览器的系统架构](docs/images/architecture.svg)
+![从采集和核验、原始文件与 PostgreSQL 存储、研究分析到 FastAPI 和 React 工作台的数据流](docs/images/architecture.svg)
 
-采集器记录来源和观测时间，解析及特征任务生成结构化事实。PostgreSQL 保存带版本的结果，文件存储保留原始输入与报告。浏览器从 API 读取已生成的结果，打开研究页不会触发采集。模型解读、确定性指标和报告发布资格分开记录。
+[采集器](apps/collectors/)和[解析器](apps/parsers/)记录来源、观测时间与原始文件。后端将结构化事实写入 PostgreSQL，由[特征计算](apps/features/)和[分析引擎](apps/analysis/)生成研究快照与报告。[FastAPI](apps/api/) 提供查询接口，[React 工作台](apps/frontend-web/)读取已生成的结果。打开研究页不会触发采集或模型调用。
 
-## 开发配置
+<details>
+<summary>查看任务依赖图与数据排查入口</summary>
 
-建议另用一个工作目录，准备由开发账号拥有的空 PostgreSQL 数据库。启动 API 前将 SQLAlchemy 连接地址导出为 `DATABASE_URL`。启动时会对该库执行迁移。
+![调度与 DAG 页面展示从数据来源、采集入库、加工核验到研究交付的依赖关系](docs/images/task-map.png)
+
+在[数据接入](http://127.0.0.1:8765/data-ingestion)检查数据日期与可用性，再到[调度与 DAG](http://127.0.0.1:8765/scheduler)定位中断的任务。独立启动时未接入 Dagster 和系统定时器，相关状态会显示为不可用。
+
+</details>
+
+## 开发与配置
+
+如需接入数据源，另用一个工作目录，按[环境变量模板](.env.example)设置所需服务。请准备一个由开发账号拥有的空 PostgreSQL 数据库，将连接地址设为环境变量 `DATABASE_URL`。API 启动时会执行迁移，请勿指向生产库。
 
 ```bash
 uv sync --locked --extra dev
 pnpm --dir apps/frontend-web install --frozen-lockfile
-uv run uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
-# 在另一个终端中启动前端
-pnpm --dir apps/frontend-web dev --host 127.0.0.1
+uv run --locked --extra dev uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Vite 使用 5173 端口，将 API 请求代理到 8000。按需配置数据源，例如 FRED 使用 `FRED_API_KEY`。调度任务和付费模型需要另行配置。
+在另一个终端的仓库根目录运行 `pnpm --dir apps/frontend-web dev --host 127.0.0.1`，打开 [Vite 开发入口](http://127.0.0.1:5173)。前端将 API 请求代理到 8000 端口。按需配置数据源凭据，例如 FRED 使用 `FRED_API_KEY`。采集任务、Dagster 调度和模型服务需分别配置。
+
+<details>
+<summary>运行自动化测试</summary>
 
 ```bash
-uv run ruff check apps tests
-DATABASE_URL=sqlite:///:memory: PYTHON_DOTENV_DISABLED=1 uv run pytest -q -m 'not live' tests/analysis tests/runtime
+uv run --locked --extra dev ruff check apps tests
+DATABASE_URL=sqlite:///:memory: PYTHON_DOTENV_DISABLED=1 \
+  uv run --locked --extra dev pytest -q -m 'not live' tests/analysis tests/runtime
 pnpm --dir apps/frontend-web test
 pnpm --dir apps/frontend-web build
 ```
 
-[持续集成](.github/workflows/ci.yml)还会检查 PostgreSQL 迁移、并发写入、报告接口与前端的衔接，以及独立启动。集成测试请使用一次性数据库。
+[持续集成](.github/workflows/ci.yml)还会检查 PostgreSQL 迁移、并发写入、报告接口与前端的衔接，以及空库启动和重启。集成测试请使用一次性数据库。
+
+</details>
 
 ## 使用边界与许可
 
-请在受信任的本机使用，避免向公网暴露 API 和任务控制入口。本项目用于研究与模拟复盘，不提供券商交易执行或投资建议。
+本项目用于研究与模拟复盘，不提供投资建议或券商下单功能。请在受信任的本机运行，避免将 API、任务控制入口或凭据暴露到公网。
 
-项目代码采用 [MIT 许可证](LICENSE)。IBM Plex 字体采用 [SIL 开放字体许可证](apps/frontend-web/public/fonts/ibm-plex-sans-sc/OFL-1.1.txt)，另见 [OpenCC 许可说明](docs/grok_bot/OpenCC-LICENSE.txt)。第三方行情和报告仍受各自服务条款约束，代码不附带订阅、数据再分发授权或实时数据集。
+项目代码采用 [MIT 许可证](LICENSE)。IBM Plex 字体采用 [SIL 开放字体许可证](apps/frontend-web/public/fonts/ibm-plex-sans-sc/OFL-1.1.txt)，另见 [OpenCC 许可说明](docs/grok_bot/OpenCC-LICENSE.txt)。第三方行情和报告适用各自的服务条款，代码许可不包含数据订阅或再分发授权。

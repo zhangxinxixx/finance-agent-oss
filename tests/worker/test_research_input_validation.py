@@ -70,7 +70,7 @@ def test_snapshot_agent_validation_and_diagnostic_persist_in_existing_tables(tmp
 
 def test_real_partial_spot_successful_model_can_generate_observation(tmp_path, monkeypatch):
     from datetime import datetime
-    import apps.analysis.agents.research_synthesis as synthesis
+    from apps.llm.gateway import LLMGateway
     from apps.features.research.factor_response import study_digest
     from apps.features.research.turn_watch import BAR, freeze_turn_watch
     from apps.worker.report_registry_sink import register_composite_report_registry_entries
@@ -80,12 +80,13 @@ def test_real_partial_spot_successful_model_can_generate_observation(tmp_path, m
     from tests.features.research.test_factor_response import compare, series
     from tests.features.research.test_gold_turn_watch import bars_at
     calls = []
-    def fake_gateway(gateway, **kwargs):
+    def fake_gateway(**kwargs):
         calls.append(kwargs)
         return {"content": json.dumps({"dominant_factor": "仅已收盘现货价格可用，其他依赖结论待验证。",
             "counter_evidence": [], "state_limitations": ["宏观模块缺失，不能确认宏观方向"],
             "convergence_transition": [], "evidence_ids": [kwargs["audit_context"]["input_payload"]["evidence_catalog"][0]["evidence_id"]]}), "model": "offline-fixture"}
-    monkeypatch.setattr(synthesis, "_call_gateway", fake_gateway)
+    # The real factory reads provider credentials and the configured report model.
+    monkeypatch.setattr(LLMGateway, "for_report", lambda: fake_gateway)
     snapshot = valid_snapshot(tmp_path)
     cutoff = datetime.fromisoformat(snapshot["snapshot_time"])
     grid = cutoff.replace(minute=cutoff.minute//15*15, second=0, microsecond=0)
@@ -98,6 +99,8 @@ def test_real_partial_spot_successful_model_can_generate_observation(tmp_path, m
     snapshot["input_snapshot_ids"]["gold_factor_study"] = study_digest(study)
     _, outputs = run_composite_analysis_pipeline(storage_root=tmp_path, snapshot=snapshot, run_id=snapshot["run_id"])
     assert calls
+    assert calls[0]["audit_context"]["run_id"] == snapshot["run_id"]
+    assert calls[0]["json_mode"] is True
     assert outputs["report_result"] is not None
     assert outputs["strategy_card"] is not None
     assert any(Path(p).name == "final_report.md" for p in outputs["report_result"]["paths"])

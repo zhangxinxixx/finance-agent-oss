@@ -29,6 +29,7 @@ from tests.database.test_research_workbench_results import seed
 ODDS = "20261103_0031"
 RESEARCH = "20261104_0032"
 PARENT = "20261103_0030"
+MERGE = "20261105_0033"
 ODDS_TABLES = set(MarketOddsResultBase.metadata.tables)
 RESEARCH_TABLES = set(ResearchWorkbenchResultBase.metadata.tables)
 TABLES = ODDS_TABLES | RESEARCH_TABLES
@@ -176,8 +177,8 @@ def test_single_head_and_no_op_merge_preserves_original_parents():
     outcome_revision, = (rev for rev in script.walk_revisions() if rev.path.endswith("_xauusd_job_outcome.py"))
     assert outcome_revision.down_revision == "20261128_0037"
     assert script.get_revision("20261128_0037").down_revision == "20261127_0034"
-    assert script.get_revision("20261127_0034").down_revision == "20261105_0033"
-    merge = script.get_revision("20261105_0033")
+    assert script.get_revision("20261127_0034").down_revision == MERGE
+    merge = script.get_revision(MERGE)
     assert merge.down_revision == (ODDS, RESEARCH)
     assert script.get_revision(ODDS).down_revision == PARENT
     assert script.get_revision(RESEARCH).down_revision == PARENT
@@ -206,13 +207,20 @@ def test_real_upgrade_from_each_branch_preserves_data_and_guards(migration_store
         original_rows = row_hashes(engine, names)
         original_schema = schema_state(engine, names)
 
-    # Actual Alembic traversal must create the missing branch, even from 0032.
+    # Compare the no-op merge at 0033. Later revisions add columns and triggers
+    # to tables that already existed on both branches.
+    command.upgrade(config, MERGE)
+    assert versions(engine) == {MERGE}
+    assert_metadata_and_guards(engine)
+    if start is not None:
+        assert row_hashes(engine, names) == original_rows
+        assert schema_state(engine, names) == original_schema
+
     command.upgrade(config, "head")
     assert versions(engine) == {get_repository_alembic_head()}
     assert_metadata_and_guards(engine)
     if start is not None:
         assert row_hashes(engine, names) == original_rows
-        assert schema_state(engine, names) == original_schema
 
     # A refusal with only ONE populated branch must also restore any empty
     # sibling tables already dropped earlier in the same downgrade transaction.
@@ -262,17 +270,23 @@ def test_real_upgrade_from_each_branch_preserves_data_and_guards(migration_store
 
     # Compare the two original branches to their merge revision. Later
     # revisions have their own tables and are removed on the way to a parent.
-    command.downgrade(config, "20261105_0033")
+    command.downgrade(config, MERGE)
+    assert versions(engine) == {MERGE}
     branch_names = set(inspect(engine).get_table_names()) - {"alembic_version"}
+    branch_schema = schema_state(engine, branch_names)
+    branch_rows = {name: before_rows[name] for name in branch_names}
+    assert row_hashes(engine, branch_names) == branch_rows
     for target in (ODDS, RESEARCH):
         command.downgrade(config, target)
         assert versions(engine) == {ODDS, RESEARCH}
         assert set(inspect(engine).get_table_names()) == branch_names | {"alembic_version"}
-        assert row_hashes(engine, branch_names) == {name: before_rows[name] for name in branch_names}
-        assert schema_state(engine, branch_names) == {name: before_schema[name] for name in branch_names}
+        assert row_hashes(engine, branch_names) == branch_rows
+        assert schema_state(engine, branch_names) == branch_schema
         assert_readable(engine, odds_id, research_id)
         command.upgrade(config, "head")
         assert versions(engine) == {get_repository_alembic_head()}
+        assert row_hashes(engine, names) == before_rows
+        assert schema_state(engine, names) == before_schema
 
     # Going below both branches would remove data and must roll back in full.
     with pytest.raises(RuntimeError, match="downgrade_refused_populated"):

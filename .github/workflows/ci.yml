@@ -459,6 +459,7 @@ jobs:
           tests/database/test_cme_evidence_foundation.py
           tests/database/test_cme_results.py
           tests/database/test_cme_compact_results.py
+          tests/database/test_cme_decision_input_owner.py
           tests/database/test_cme_input_batching.py
           tests/database/test_cme_publication_batching.py
           tests/database/test_cme_publication_batch_read.py

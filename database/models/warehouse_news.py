@@ -46,8 +46,6 @@ class NewsItemContext(WarehouseBase):
 
     publisher: Mapped[str | None] = mapped_column(String(255))
     publisher_url: Mapped[str | None] = mapped_column(Text)
-    original_url: Mapped[str | None] = mapped_column(Text)
-    is_republication: Mapped[bool | None] = mapped_column(Boolean)
     discovery_method: Mapped[str | None] = mapped_column(String(128))
     candidate_scope: Mapped[str | None] = mapped_column(String(128))
     authorized_wire: Mapped[bool | None] = mapped_column(Boolean)
@@ -63,6 +61,9 @@ class NewsItemContext(WarehouseBase):
 
     relevance_decision: Mapped[str | None] = mapped_column(String(64))
     relevance_score: Mapped[Decimal | None] = mapped_column(Numeric(18, 12))
+    # Fresh tables from 0010 must match the column order added by revision 0040.
+    original_url: Mapped[str | None] = mapped_column(Text)
+    is_republication: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class NewsArticleParagraph(WarehouseBase):
@@ -123,8 +124,6 @@ class NewsItemSourceReference(WarehouseBase):
     content_scope: Mapped[str | None] = mapped_column(String(128))
     publisher: Mapped[str | None] = mapped_column(String(255))
     publisher_url: Mapped[str | None] = mapped_column(Text)
-    original_url: Mapped[str | None] = mapped_column(Text)
-    is_republication: Mapped[bool | None] = mapped_column(Boolean)
     discovery_method: Mapped[str | None] = mapped_column(String(128))
     candidate_scope: Mapped[str | None] = mapped_column(String(128))
     authorized_wire: Mapped[bool | None] = mapped_column(Boolean)
@@ -140,6 +139,8 @@ class NewsItemSourceReference(WarehouseBase):
     reason: Mapped[str | None] = mapped_column(Text)
     message_id: Mapped[str | None] = mapped_column(String(255))
     chat_id: Mapped[str | None] = mapped_column(String(255))
+    original_url: Mapped[str | None] = mapped_column(Text)
+    is_republication: Mapped[bool | None] = mapped_column(Boolean)
 
 
 NEWS_CONTEXT_TABLES = (

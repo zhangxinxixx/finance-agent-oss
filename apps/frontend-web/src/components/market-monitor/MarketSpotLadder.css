@@ -1,0 +1,148 @@
+/* The scale and the corresponding price levels share one expanded factor row. */
+@media (min-width: 1160px) {
+  .factor-evidence .v338-hero-ladder-panel:has(.v338-structure-ladder) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 24px;
+  }
+  .v338-hero-ladder-panel > :is(.v338-panel-head, p, .v338-source-chip-row) { grid-column: 1 / -1; }
+}
+.v338-hero-ladder-panel .v338-level-tag { white-space: nowrap; }
+
+.v338-hero-ladder-panel .v338-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.v338-hero-ladder-panel .v338-text-link { display: inline-flex; align-items: center; gap: 4px; }
+
+.v338-hero-ladder-panel .spot-ladder-note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.v338-hero-ladder-panel .spot-ladder-note[data-state="attention"],
+.v338-hero-ladder-panel .spot-ladder-flag {
+  color: var(--impact-mixed-ink);
+}
+
+.v338-hero-ladder-panel .spot-ladder-scale {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 10px 8px;
+  margin-top: 5px;
+  border-radius: var(--radius-sm);
+  background: var(--desk-wash);
+}
+
+.v338-hero-ladder-panel .spot-ladder-track {
+  position: relative;
+  height: 18px;
+}
+
+.v338-hero-ladder-panel .spot-ladder-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  height: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.v338-hero-ladder-panel .spot-ladder-track svg {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 100%;
+  height: 10px;
+  overflow: visible;
+}
+
+.v338-hero-ladder-panel .spot-ladder-track line {
+  stroke: var(--ink-2);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.v338-hero-ladder-panel .spot-ladder-spot {
+  position: absolute;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold-accent);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+  transform: translateX(-50%);
+}
+
+.v338-hero-ladder-panel .spot-ladder-pins,
+.v338-hero-ladder-panel .spot-ladder-values {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.v338-hero-ladder-panel .spot-ladder-pins {
+  position: relative;
+  height: 2.75rem;
+}
+
+.v338-hero-ladder-panel .spot-ladder-pins li {
+  position: absolute;
+  top: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.v338-hero-ladder-panel .spot-ladder-pins li[data-edge="end"] { transform: translateX(-100%); }
+.v338-hero-ladder-panel .spot-ladder-pins li[data-edge="mid"] { transform: translateX(-50%); }
+
+.v338-hero-ladder-panel .spot-ladder-values {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.v338-hero-ladder-panel .spot-ladder-values li {
+  display: grid;
+  gap: 1px;
+  max-width: 100%;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.v338-hero-ladder-panel .spot-ladder-pins b,
+.v338-hero-ladder-panel .spot-ladder-values b {
+  display: block;
+  color: var(--ink-1);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.v338-hero-ladder-panel .v338-rung-info p {
+  overflow-wrap: anywhere;
+}
+
+.v338-hero-ladder-panel .spot-ladder-scale .is-spot,
+.v338-hero-ladder-panel .spot-ladder-scale .is-spot b { color: var(--gold-accent); }
+.v338-hero-ladder-panel .spot-ladder-flag { display: block; white-space: nowrap; font-size: 12px; }
+.v338-hero-ladder-panel .v338-rung-info p { font-size: 12px; }
+.v338-hero-ladder-panel .v338-rung-info strong { font-size: 13px; }
+.v338-hero-ladder-panel .v338-source-chip { font-size: 12px; }

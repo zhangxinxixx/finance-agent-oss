@@ -1,0 +1,1997 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from database.models.execution import RunArtifact, ensure_execution_tables
+from database.models.report import ReportArtifact, ReportItem, ensure_report_tables
+from database.models.task import Base, StepStatus, TaskRun, TaskStatus, TaskStep
+
+_CREATED_AT = datetime(2026, 5, 14, 12, 0, tzinfo=timezone.utc)
+_TRADE_DATE = "2026-05-14"
+
+
+@pytest.fixture(autouse=True)
+def _mock_source_status_index(request, monkeypatch):
+    """Keep composite analysis output integration tests isolated from source gating by default."""
+    # These original persistence tests exercise the explicitly non-research contract.
+    # The research refusal and positive paths are covered separately with sourced bars.
+    if request.node.name != "test_db_sink_does_not_persist_observation_as_final_analysis_result":
+        import apps.worker.runner as runner
+        builder = runner.build_analysis_snapshot
+        def legacy_builder(**kwargs):
+            return builder(**{**kwargs, "include_daily_research": False})
+        monkeypatch.setattr(runner, "build_analysis_snapshot", legacy_builder)
+    with (
+        patch("apps.worker.adaptive_research.enrich_research_snapshot", side_effect=lambda snapshot, **kwargs: snapshot),
+        patch("apps.api.services.source_service.get_data_source_status_index", return_value={}),
+        patch(
+            "apps.analysis.agents.research_synthesis._call_gateway",
+            side_effect=RuntimeError("LLM disabled in integration fixture"),
+        ),
+        patch(
+            "apps.worker.runner._evaluate_premarket_readiness",
+            return_value={"decision": "allow", "reason_code": None, "source_ref": "test:readiness"},
+        ),
+    ):
+        yield
+
+
+def _make_db_session(tmp_path: Path):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'test.db').as_posix()}", echo=False)
+    Base.metadata.create_all(engine)
+    return sessionmaker(bind=engine, expire_on_commit=False)()
+
+
+def _make_task_with_steps(db, step_names: list[str]) -> TaskRun:
+    task = TaskRun(name="premarket", status=TaskStatus.pending)
+    db.add(task)
+    db.flush()
+    for name in step_names:
+        db.add(TaskStep(task_run_id=task.id, name=name, status=StepStatus.pending))
+    db.commit()
+    return task
+
+
+def _make_rich_snapshot(
+    *,
+    run_id: str = "run-composite-rich",
+    trade_date: str = _TRADE_DATE,
+) -> dict:
+    """Return an analysis snapshot with macro + options data for the composite analysis pipeline."""
+    return {
+        "version": "1.0",
+        "snapshot_id": f"XAUUSD:{trade_date}:{run_id}",
+        "asset": "XAUUSD",
+        "trade_date": trade_date,
+        "snapshot_time": _CREATED_AT.isoformat(),
+        "run_id": run_id,
+        "input_snapshot_ids": {
+            "macro": f"macro:{trade_date}:{run_id}",
+            "options": f"options:{trade_date}:{run_id}",
+        },
+        "macro": {
+            "status": "available",
+            "data": {
+                "indicators": {
+                    "DXY": {
+                        "value": 101.50,
+                        "change_1w": -0.80,
+                        "unit": "index",
+                    },
+                    "DGS10": {
+                        "value": 4.42,
+                        "change_1w": -0.12,
+                        "unit": "percent",
+                    },
+                    "T10YIE": {
+                        "value": 2.15,
+                        "change_1w": -0.03,
+                        "unit": "percent",
+                    },
+                    "RRPONTSYD": {
+                        "value": 180.5,
+                        "change_1w": -12.3,
+                        "unit": "billions_usd",
+                    },
+                    "TGA": {
+                        "value": 720.1,
+                        "change_1w": 45.2,
+                        "unit": "billions_usd",
+                    },
+                    "SOFR": {
+                        "value": 4.33,
+                        "change_1w": 0.0,
+                        "unit": "percent",
+                    },
+                    "EFFR": {
+                        "value": 4.33,
+                        "unit": "percent",
+                    },
+                    "IORB": {
+                        "value": 4.40,
+                        "unit": "percent",
+                    },
+                },
+                "source_refs": [{"source": "fred", "symbol": "DGS10"}],
+            },
+        },
+        "options": {
+            "status": "available",
+            "data": {
+                "intent": {"type": "supportive", "score": 0.65},
+                "wall_scores": [
+                    {"strike": 3300, "wall_score": 0.82, "wall_type": "put", "side": "support"},
+                ],
+                "support_resistance": {
+                    "support": [{"strike": 3250, "score": 0.7}],
+                    "resistance": [{"strike": 3400, "score": 0.6}],
+                },
+                "gex": {
+                    "netgex_aggregate": {"gamma_zero": {"price": 3350}},
+                    "by_expiry": {
+                        "2026-06": {
+                            "summary": {"net_gex": 2500, "dominant_side": "positive"},
+                            "iv_skew": {"risk_reversal_25d": 0.15},
+                        },
+                    },
+                },
+                "walls": {
+                    "block_pnt_walls": [{"strike": 3320, "block": 120, "pnt": 80}],
+                },
+                "data_source": {
+                    "status": "FINAL",
+                    "input_snapshot_ids": {"raw_file_sha256": "abc123"},
+                    "expiries": ["2026-06", "2026-07"],
+                },
+                "data_quality": {"categories": {"prelim_data": 0}, "warnings": []},
+            },
+        },
+        "positioning": {"status": "unavailable", "reason": "collector_not_implemented"},
+        "news": {"status": "unavailable", "reason": "collector_not_implemented"},
+        "technical": {"status": "unavailable", "reason": "feature_not_implemented"},
+        "source_refs": [
+            {"source": "analysis_snapshot", "snapshot_id": f"XAUUSD:{trade_date}:{run_id}"},
+        ],
+    }
+
+
+def _gold_policy_fixture(name: str) -> dict:
+    fixture_path = Path(__file__).parents[1] / "fixtures" / "gold_policy" / name
+    return json.loads(fixture_path.read_text(encoding="utf-8"))
+
+
+def _daily_close_controls_fixture():
+    from apps.analysis.gold_policy.attribution_policy import attribute_gold_price
+    from apps.analysis.gold_policy.daily_close_runtime import GoldDailyCloseRuntimeControls
+    from tests.analysis.test_gold_daily_close_loop import _evidence
+    from tests.analysis.test_gold_strategy_policy import _policy_input, _snapshot
+
+    current = _snapshot("feature_snapshot_v1_bearish_2025-01-21.json")
+    previous = _snapshot("feature_snapshot_v1_bullish_2025-01-17.json")
+    support = _policy_input(
+        bias="bearish",
+        feature=current,
+        attribution=attribute_gold_price(current, previous),
+    )
+    controls = GoldDailyCloseRuntimeControls(
+        decision_as_of=support.decision_as_of,
+        transition_evidence=_evidence(support.decision_as_of),
+        options_regime=support.options_regime,
+        event_risk=support.event_risk,
+    )
+    return current, previous, controls
+
+
+def test_composite_pipeline_persists_explicit_gold_policy_artifacts_and_coordinates_typed_decision(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents import coordinator as coordinator_module
+    from apps.analysis.gold_policy.analysis_policy import GoldAnalysisDecision
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    recorded_conclusions: list[object] = []
+    original_coordinator = coordinator_module.coordinate_agent_outputs
+
+    def record_coordinator(*args: object, **kwargs: object):
+        recorded_conclusions.append(kwargs.get("accepted_state_conclusion"))
+        return original_coordinator(*args, **kwargs)
+
+    monkeypatch.setattr(coordinator_module, "coordinate_agent_outputs", record_coordinator)
+    summaries, outputs = run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-gold-policy-seam"),
+        run_id="run-gold-policy-seam",
+        created_at=_CREATED_AT,
+        gold_feature_snapshot_prebuilt=_gold_policy_fixture("feature_snapshot_v1_bearish_2025-01-21.json"),
+        previous_gold_feature_snapshot_prebuilt=_gold_policy_fixture(
+            "feature_snapshot_v1_bullish_2025-01-17.json"
+        ),
+        gold_policy_execution_mode="authoritative",
+    )
+
+    assert len(recorded_conclusions) == 1
+    assert isinstance(recorded_conclusions[0], GoldAnalysisDecision)
+    policy_summary = summaries["gold_policy"]
+    assert policy_summary["quality_status"] in {"accepted", "observe", "blocked"}
+    assert policy_summary["direction"] in {"bullish", "bearish", "neutral", "mixed", "unavailable"}
+    assert policy_summary["attribution_status"] in {
+        "confirmed_event",
+        "cross_asset_consistent",
+        "historical_model_inference",
+        "agent_inference",
+        "unconfirmed",
+    }
+    for key in (
+        "feature_snapshot_path",
+        "gold_analysis_decision_path",
+        "gold_price_attribution_path",
+    ):
+        artifact_path = tmp_path / policy_summary[key]
+        assert artifact_path.exists()
+        assert json.loads(artifact_path.read_text(encoding="utf-8"))
+    assert outputs["gold_analysis_decision"] is recorded_conclusions[0]
+
+
+def test_composite_pipeline_uses_v2_artifact_names_and_typed_coordinator_contract(
+    tmp_path: Path,
+) -> None:
+    from apps.analysis.gold_policy.analysis_policy import GoldAnalysisDecisionV2
+    from apps.analysis.gold_policy.attribution_policy import GoldPriceAttributionV2
+    from apps.analysis.gold_policy.feature_snapshot import build_feature_snapshot
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+    from tests.analysis.test_gold_analysis_policy import _v2
+
+    previous = _v2(
+        build_feature_snapshot(
+            _gold_policy_fixture("feature_snapshot_v1_bullish_2025-01-17.json")
+        )
+    )
+    current = _v2(
+        build_feature_snapshot(
+            _gold_policy_fixture("feature_snapshot_v1_bearish_2025-01-21.json")
+        )
+    )
+
+    summaries, outputs = run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-gold-policy-v2-seam"),
+        run_id="run-gold-policy-v2-seam",
+        created_at=_CREATED_AT,
+        gold_feature_snapshot_prebuilt=current,
+        previous_gold_feature_snapshot_prebuilt=previous,
+        gold_policy_execution_mode="authoritative",
+    )
+
+    assert isinstance(outputs["gold_analysis_decision"], GoldAnalysisDecisionV2)
+    assert isinstance(outputs["gold_price_attribution"], GoldPriceAttributionV2)
+    assert outputs["agents"]["coordinator_agent"].accepted_state_conclusion == outputs[
+        "gold_analysis_decision"
+    ]
+    paths = summaries["gold_policy"]
+    assert paths["feature_snapshot_path"].endswith("feature_snapshot.v2.json")
+    assert paths["gold_analysis_decision_path"].endswith(
+        "gold_analysis_decision.v2.json"
+    )
+    assert paths["gold_price_attribution_path"].endswith(
+        "gold_price_attribution.v2.json"
+    )
+    for key in (
+        "feature_snapshot_path",
+        "gold_analysis_decision_path",
+        "gold_price_attribution_path",
+    ):
+        assert (tmp_path / paths[key]).is_file()
+
+
+def test_composite_pipeline_executes_typed_daily_close_loop_without_report_authority(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents import coordinator as coordinator_module
+    from apps.analysis.gold_policy.analysis_policy import GoldAnalysisDecision
+    from apps.analysis.gold_policy.attribution_policy import attribute_gold_price
+    from apps.analysis.gold_policy.daily_close_runtime import GoldDailyCloseRuntimeControls
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+    from tests.analysis.test_gold_daily_close_loop import _evidence
+    from tests.analysis.test_gold_strategy_policy import _policy_input, _snapshot
+
+    current = _snapshot("feature_snapshot_v1_bearish_2025-01-21.json")
+    previous = _snapshot("feature_snapshot_v1_bullish_2025-01-17.json")
+    support = _policy_input(
+        bias="bearish",
+        feature=current,
+        attribution=attribute_gold_price(current, previous),
+    )
+    controls = GoldDailyCloseRuntimeControls(
+        decision_as_of=support.decision_as_of,
+        transition_evidence=_evidence(support.decision_as_of),
+        options_regime=support.options_regime,
+        event_risk=support.event_risk,
+    )
+    accepted_conclusions: list[object] = []
+    original_coordinator = coordinator_module.coordinate_agent_outputs
+
+    def record_coordinator(*args: object, **kwargs: object):
+        accepted_conclusions.append(kwargs.get("accepted_state_conclusion"))
+        return original_coordinator(*args, **kwargs)
+
+    monkeypatch.setattr(coordinator_module, "coordinate_agent_outputs", record_coordinator)
+
+    summaries, outputs = run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-daily-close-loop"),
+        run_id="run-daily-close-loop",
+        created_at=_CREATED_AT,
+        gold_feature_snapshot_prebuilt=current,
+        previous_gold_feature_snapshot_prebuilt=previous,
+        gold_daily_close_controls_prebuilt=controls,
+        gold_policy_execution_mode="authoritative",
+    )
+
+    execution = outputs["gold_daily_close_execution"]
+    policy_summary = summaries["gold_policy"]
+    assert execution.result.canonical_action.value == "bootstrap"
+    assert execution.result.model_invocations == 0
+    assert policy_summary["daily_close_result_id"] == execution.result.result_id
+    assert policy_summary["daily_close_action"] == "bootstrap"
+    assert policy_summary["daily_close_model_invocations"] == 0
+    assert (tmp_path / policy_summary["daily_close_bundle_path"]).is_dir()
+    assert outputs["strategy_card"] is not execution.result.candidate_strategy
+    assert len(accepted_conclusions) == 1
+    assert isinstance(accepted_conclusions[0], GoldAnalysisDecision)
+    assert execution.result.result_id not in outputs["strategy_card"].model_dump_json()
+    assert execution.result.candidate_strategy.decision_id not in outputs[
+        "strategy_card"
+    ].model_dump_json()
+
+
+def test_composite_pipeline_second_session_uses_durable_predecessor_without_caller_copy(
+    tmp_path: Path,
+) -> None:
+    from apps.analysis.gold_policy.daily_close_runtime import GoldDailyCloseRuntimeControls
+    from apps.analysis.gold_policy.daily_close_store import load_gold_daily_close_head
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+    from tests.analysis.test_gold_daily_close_store import _next_pair
+
+    current, previous, controls = _daily_close_controls_fixture()
+    run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-daily-close-bootstrap"),
+        run_id="run-daily-close-bootstrap",
+        created_at=_CREATED_AT,
+        gold_feature_snapshot_prebuilt=current,
+        previous_gold_feature_snapshot_prebuilt=previous,
+        gold_daily_close_controls_prebuilt=controls,
+        gold_policy_execution_mode="authoritative",
+    )
+    head = load_gold_daily_close_head(storage_root=tmp_path).head
+    next_input, expected = _next_pair(head)
+    next_controls = GoldDailyCloseRuntimeControls(
+        decision_as_of=next_input.decision_as_of,
+        transition_evidence=next_input.transition_evidence,
+        options_regime=next_input.options_regime,
+        event_risk=next_input.event_risk,
+    )
+
+    summaries, outputs = run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(
+            run_id="run-daily-close-next",
+            trade_date=next_input.current_feature.as_of.date().isoformat(),
+        ),
+        run_id="run-daily-close-next",
+        created_at=next_input.decision_as_of,
+        gold_feature_snapshot_prebuilt=next_input.current_feature,
+        gold_daily_close_controls_prebuilt=next_controls,
+        gold_policy_execution_mode="authoritative",
+    )
+
+    execution = outputs["gold_daily_close_execution"]
+    assert execution.predecessor_lookup.status == "found"
+    assert execution.loop_input.previous_feature == head.feature_snapshot
+    assert execution.result == expected
+    assert outputs["gold_analysis_decision"] == execution.result.analysis_decision
+    assert outputs["gold_price_attribution"] == execution.result.price_attribution
+    assert summaries["gold_policy"]["daily_close_result_id"] == execution.result.result_id
+
+
+def test_composite_pipeline_rejects_daily_close_controls_in_shadow_mode(
+    tmp_path: Path,
+) -> None:
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    current, previous, controls = _daily_close_controls_fixture()
+
+    with pytest.raises(ValueError, match="requires authoritative mode"):
+        run_composite_analysis_pipeline(
+            storage_root=tmp_path,
+            snapshot=_make_rich_snapshot(run_id="run-daily-close-shadow"),
+            run_id="run-daily-close-shadow",
+            created_at=_CREATED_AT,
+            gold_feature_snapshot_prebuilt=current,
+            previous_gold_feature_snapshot_prebuilt=previous,
+            gold_daily_close_controls_prebuilt=controls,
+            gold_policy_execution_mode="shadow",
+        )
+
+    assert not list(tmp_path.glob("analysis/gold_mainlines/*/run-daily-close-shadow/daily_close"))
+
+
+def test_composite_pipeline_propagates_daily_close_runtime_failure_before_legacy_outputs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    current, previous, controls = _daily_close_controls_fixture()
+
+    def fail_runtime(**_: object):
+        raise RuntimeError("formal daily-close predecessor invalid")
+
+    monkeypatch.setattr(
+        "apps.analysis.gold_policy.daily_close_runtime.execute_gold_daily_close_runtime",
+        fail_runtime,
+    )
+
+    with pytest.raises(RuntimeError, match="predecessor invalid"):
+        run_composite_analysis_pipeline(
+            storage_root=tmp_path,
+            snapshot=_make_rich_snapshot(run_id="run-daily-close-failure"),
+            run_id="run-daily-close-failure",
+            created_at=_CREATED_AT,
+            gold_feature_snapshot_prebuilt=current,
+            previous_gold_feature_snapshot_prebuilt=previous,
+            gold_daily_close_controls_prebuilt=controls,
+            gold_policy_execution_mode="authoritative",
+        )
+
+    assert not (tmp_path / "outputs/final_report").exists()
+    assert not (tmp_path / "outputs/strategy_card").exists()
+    assert not list(tmp_path.glob("analysis/gold_mainlines/*/run-daily-close-failure/daily_close"))
+
+
+def test_composite_pipeline_current_only_gold_policy_fails_closed(tmp_path: Path) -> None:
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    summaries, outputs = run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-gold-policy-current-only"),
+        run_id="run-gold-policy-current-only",
+        created_at=_CREATED_AT,
+        gold_feature_snapshot_prebuilt=_gold_policy_fixture("feature_snapshot_v1_bullish_2025-01-17.json"),
+    )
+
+    assert summaries["gold_policy"]["quality_status"] == "blocked"
+    assert summaries["gold_policy"]["direction"] == "unavailable"
+    assert summaries["gold_policy"]["attribution_status"] == "unconfirmed"
+    assert outputs["gold_analysis_decision"].previous_snapshot_id == "missing"
+    assert outputs["gold_price_attribution"].price_move == "unavailable"
+
+
+def test_composite_pipeline_shadow_gold_policy_never_reaches_coordinator(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents import coordinator as coordinator_module
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    recorded_conclusions: list[object] = []
+    original_coordinator = coordinator_module.coordinate_agent_outputs
+
+    def record_coordinator(*args: object, **kwargs: object):
+        recorded_conclusions.append(kwargs.get("accepted_state_conclusion"))
+        return original_coordinator(*args, **kwargs)
+
+    monkeypatch.setattr(coordinator_module, "coordinate_agent_outputs", record_coordinator)
+    summaries, outputs = run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-gold-policy-shadow"),
+        run_id="run-gold-policy-shadow",
+        created_at=_CREATED_AT,
+        gold_feature_snapshot_prebuilt=_gold_policy_fixture("feature_snapshot_v1_bearish_2025-01-21.json"),
+        previous_gold_feature_snapshot_prebuilt=_gold_policy_fixture(
+            "feature_snapshot_v1_bullish_2025-01-17.json"
+        ),
+    )
+
+    assert recorded_conclusions == [None]
+    assert summaries["gold_policy"]["execution_mode"] == "shadow"
+    assert summaries["gold_policy"]["output_mode"] == "observe"
+    assert outputs["gold_policy_execution_mode"] == "shadow"
+
+
+def test_composite_pipeline_rejects_invalid_explicit_gold_feature_snapshot(tmp_path: Path) -> None:
+    from pydantic import ValidationError
+
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    with pytest.raises(ValidationError):
+        run_composite_analysis_pipeline(
+            storage_root=tmp_path,
+            snapshot=_make_rich_snapshot(run_id="run-invalid-gold-policy"),
+            run_id="run-invalid-gold-policy",
+            created_at=_CREATED_AT,
+            gold_feature_snapshot_prebuilt={"asset": "GC"},
+        )
+
+
+def test_composite_source_health_uses_completed_snapshot_over_preliminary_news_health() -> None:
+    from apps.worker.composite_analysis_pipeline import source_health_from_snapshot
+
+    snapshot = _make_rich_snapshot(run_id="run-completed-source-health")
+    snapshot["technical"] = {
+        "status": "available",
+        "data": {"price": 3300.0, "atr14": 40.0},
+    }
+    snapshot["source_refs"].append(
+        {
+            "source": "jin10_quote",
+            "symbol": "XAUUSD",
+            "raw_path": "raw/technical/XAUUSD.json",
+        }
+    )
+    snapshot["news"] = {
+        "status": "available",
+        "data": {
+            "gold_macro_overview": {
+                "source_health": {
+                    "overall_status": "blocked",
+                    "p0_missing": ["xauusd_price"],
+                }
+            }
+        },
+    }
+
+    health = source_health_from_snapshot(snapshot)
+
+    assert "xauusd_price" not in health["p0_missing"]
+    assert health["source_freshness"]["xauusd_price"]["status"] == "fresh"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# composite analysis pipeline unit tests (no DB)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_composite_analysis_pipeline_writes_final_report_and_strategy_card(tmp_path: Path) -> None:
+    """composite analysis should produce final_report.md, strategy_card.md and strategy_card.json."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-composite-artifacts")
+    summaries, outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-composite-artifacts",
+        created_at=_CREATED_AT,
+    )
+
+    # ── step summaries ──
+    assert "domain_agents" in summaries
+    assert summaries["domain_agents"]["status"] == "success"
+    assert summaries["domain_agents"]["macro_status"] is not None
+    assert summaries["domain_agents"]["options_status"] is not None
+    assert summaries["domain_agents"]["risk_status"] is not None
+    assert summaries["domain_agents"]["coordinator_status"] is not None
+
+    assert "final_report" in summaries
+    assert summaries["final_report"]["status"] == "success"
+    assert len(summaries["final_report"]["paths"]) >= 1  # P4-04: may include structured_report.json
+    assert "quality_gate_decision" in summaries["final_report"]
+    assert "agent_loop_decision" in summaries["final_report"]
+    assert (
+        summaries["final_report"]["quality_gate_action"] == summaries["final_report"]["quality_gate_decision"]["action"]
+    )
+    assert isinstance(summaries["final_report"]["publish_allowed"], bool)
+    source_health_path = tmp_path / summaries["final_report"]["source_health_path"]
+    quality_gate_result_path = tmp_path / summaries["final_report"]["quality_gate_result_path"]
+    assert json.loads(source_health_path.read_text(encoding="utf-8")) == outputs["source_health"]
+    persisted_gate = json.loads(quality_gate_result_path.read_text(encoding="utf-8"))
+    assert persisted_gate["publish_allowed"] is outputs["agent_loop_decision"].publish_allowed
+    assert persisted_gate["quality_gate_decision"] == outputs[
+        "post_coordinator_quality_gate_decision"
+    ].model_dump(mode="json")
+
+    assert "strategy_card" in summaries
+    assert summaries["strategy_card"]["status"] == "success"
+    assert len(summaries["strategy_card"]["paths"]) == 2
+    assert "gold_runtime_summary" in summaries
+    assert summaries["gold_runtime_summary"]["run_mode"] == "premarket_full_run"
+    assert summaries["gold_runtime_summary"]["runtime_contract_only"] is False
+    assert summaries["gold_runtime_summary"]["artifact_execution_enabled"] is True
+    assert (
+        summaries["gold_runtime_summary"]["pipeline_materialized_outputs"]
+        is summaries["final_report"]["publish_allowed"]
+    )
+    assert summaries["gold_runtime_summary"]["executed_agents"] == ["report_render_agent"]
+    report_agent_path = tmp_path / summaries["final_report"]["report_render_agent_path"]
+    assert report_agent_path.exists()
+    report_agent = json.loads(report_agent_path.read_text(encoding="utf-8"))
+    assert report_agent["agent_name"] == "report_render_agent"
+    expected_artifact_types = (
+        {"final_report", "strategy_card"}
+        if summaries["final_report"]["publish_allowed"]
+        else {"observation_report", "observation_strategy_card"}
+    )
+    assert {item["artifact_type"] for item in report_agent["artifact_refs"]} == expected_artifact_types
+    if not summaries["final_report"]["publish_allowed"]:
+        assert not expected_artifact_types & {"final_report", "strategy_card"}
+    for _ in range(9):
+        rerun_summaries, rerun_outputs = _run_composite_analysis_pipeline(
+            storage_root=tmp_path,
+            snapshot=snapshot,
+            run_id="run-composite-artifacts",
+            created_at=_CREATED_AT,
+        )
+        assert rerun_summaries["final_report"]["paths"] == summaries["final_report"]["paths"]
+        assert rerun_outputs["report_result"]["skipped"] is True
+        assert rerun_outputs["card_result"]["skipped"] is True
+        assert (
+            rerun_outputs["report_render_agent_result"].content_sha256
+            == outputs["report_render_agent_result"].content_sha256
+        )
+    assert summaries["gold_runtime_summary"]["quality_gate_status"] in {
+        "passed",
+        "fallback_required",
+        "needs_review",
+        "blocked",
+    }
+
+    # ── files exist ──
+    report_path = Path(summaries["final_report"]["paths"][0])
+    assert report_path.exists()
+    report_text = report_path.read_text(encoding="utf-8")
+    assert "# XAUUSD 相关报告" in report_text
+    assert "数据刷新时间:" in report_text
+    assert "### 宏观流动性视图" in report_text
+    assert "## 免责声明" in report_text
+
+    # P4-04: verify structured_report.json when present
+    if len(summaries["final_report"]["paths"]) >= 2:
+        structured_path = Path(summaries["final_report"]["paths"][1])
+        assert structured_path.exists()
+        assert structured_path.name == "structured_report.json"
+
+    json_path = Path(summaries["strategy_card"]["paths"][0])
+    md_path = Path(summaries["strategy_card"]["paths"][1])
+    assert json_path.exists()
+    assert md_path.exists()
+    assert "# XAUUSD Strategy Card" in md_path.read_text(encoding="utf-8")
+
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    assert data["asset"] == "XAUUSD"
+    assert data["is_trade_instruction"] is False
+    assert "analysis_snapshot" in data["input_snapshot_ids"]
+    assert "coordinator" in data["input_snapshot_ids"]
+
+
+def test_composite_runtime_summary_merges_seven_gold_agents_with_report_render(
+    tmp_path: Path,
+) -> None:
+    from apps.analysis.agents.gold_runtime_agents import materialize_gold_runtime_agent_artifacts
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    run_id = "run-eight-gold-agents"
+    snapshot = _make_rich_snapshot(run_id=run_id)
+    execution = materialize_gold_runtime_agent_artifacts(
+        storage_root=tmp_path,
+        retrieved_date=_TRADE_DATE,
+        run_id=run_id,
+        as_of=f"{_TRADE_DATE}T09:30:00+00:00",
+        input_snapshot_ids={"analysis_snapshot": snapshot["snapshot_id"]},
+        source_refs=[{"source": "fixture", "source_ref": "fixture:gold"}],
+        canonical_paths={
+            "source_health": f"analysis/gold_mainlines/{_TRADE_DATE}/{run_id}/source_health.json",
+            "gold_event_mainlines": f"features/news/{_TRADE_DATE}/{run_id}/gold_event_mainlines.json",
+            "gold_macro_overview": f"analysis/gold_mainlines/{_TRADE_DATE}/{run_id}/gold_macro_overview.json",
+            "quality_gate_result": f"analysis/gold_mainlines/{_TRADE_DATE}/{run_id}/quality_gate_result.json",
+        },
+        source_health={"overall_status": "degraded"},
+        gold_event_mainlines={"status": "partial", "mainlines": [{"confidence": 0.7}]},
+        gold_macro_overview={
+            "status": "partial",
+            "analysis_readiness": {"ready_count": 6, "total_count": 9},
+        },
+        review_gate={"review_status": "needs_review"},
+    )
+    snapshot["news"] = {
+        "status": "available",
+        "data": {
+            "gold_agent_execution": {
+                "snapshot_id": execution["snapshot_id"],
+                "declared_agents": execution["declared_agents"],
+                "materialized_stage_envelopes": execution[
+                    "materialized_stage_envelopes"
+                ],
+                "executed_agents": execution["executed_agents"],
+                "artifact_paths": execution["artifact_paths"],
+            }
+        },
+    }
+
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id=run_id,
+        created_at=_CREATED_AT,
+    )
+
+    runtime = summaries["gold_runtime_summary"]
+    assert runtime["executed_agents"] == ["report_render_agent"]
+    assert runtime["declared_agents"] == [
+        "source_health_agent",
+        "event_attribution_agent",
+        "transmission_chain_agent",
+        "driver_decomposition_agent",
+        "mainline_ranking_agent",
+        "gold_macro_overview_agent",
+        "review_gate_agent",
+        "report_render_agent",
+    ]
+    assert runtime["materialized_stage_envelopes"] == runtime["declared_agents"]
+    assert set(runtime["agent_artifact_refs"]) == set(
+        runtime["materialized_stage_envelopes"]
+    )
+
+
+def test_composite_analysis_pipeline_returns_final_report_quality_gate_metadata(tmp_path: Path) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateDecision
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-quality-gate")
+    summaries, composite_outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-quality-gate",
+        created_at=_CREATED_AT,
+    )
+
+    decision = composite_outputs["quality_gate_decision"]
+    assert isinstance(decision, QualityGateDecision)
+    assert summaries["final_report"]["quality_gate_decision"] == decision.model_dump(mode="json")
+    assert summaries["final_report"]["quality_gate_action"] == decision.action.value
+    assert summaries["final_report"]["review_status"] == decision.review_status
+    assert summaries["final_report"]["publish_allowed"] == composite_outputs["agent_loop_decision"].publish_allowed
+    runtime_summary = composite_outputs["gold_runtime_summary"]
+    assert runtime_summary["quality_gate_decision"] == decision.model_dump(mode="json")
+    assert runtime_summary["agent_loop_decision"] == composite_outputs["agent_loop_decision"].model_dump(mode="json")
+    if summaries["final_report"]["publish_allowed"]:
+        assert runtime_summary["accepted_outputs"]["final_report_paths"] == summaries["final_report"]["paths"]
+        assert runtime_summary["accepted_outputs"]["strategy_card_paths"] == summaries["strategy_card"]["paths"]
+    else:
+        assert runtime_summary["accepted_outputs"] == {}
+        assert composite_outputs["observe_outputs"]["final_report_paths"] == summaries["final_report"]["paths"]
+    assert runtime_summary["fallback_attempts"] == 0
+
+
+def test_composite_analysis_pipeline_primary_pass_renders_primary_outputs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+    from apps.analysis.agents import coordinator as coordinator_module
+    from apps.worker import runner
+    from apps.worker import composite_analysis_pipeline as pipeline_module
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    primary = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.7,
+    )
+    events: list[str] = []
+    original_fact_review = pipeline_module.build_runtime_fact_review_agent_output
+    original_coordinator = coordinator_module.coordinate_agent_outputs
+
+    def record_fact_review(*args: object, **kwargs: object):
+        events.append("fact_review")
+        return original_fact_review(*args, **kwargs)
+
+    def record_gate(**_: object):
+        events.append("quality_gate")
+        return primary
+
+    def record_coordinator(*args: object, **kwargs: object):
+        events.append("coordinator")
+        return original_coordinator(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline_module, "build_runtime_fact_review_agent_output", record_fact_review)
+    monkeypatch.setattr(runner, "evaluate_quality_gate", record_gate)
+    monkeypatch.setattr(coordinator_module, "coordinate_agent_outputs", record_coordinator)
+
+    summaries, outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-primary-pass"),
+        run_id="run-primary-pass",
+        created_at=_CREATED_AT,
+    )
+
+    assert outputs["agent_loop_decision"].fallback_trace["accepted_output"] == "primary"
+    assert outputs["agent_loop_decision"].accepted_output.source == "primary"
+    assert outputs["agent_loop_decision"].accepted_output.agent_name == "coordinator_agent"
+    assert outputs["agent_loop_decision"].accepted_output.artifact_ref is not None
+    assert events == ["fact_review", "quality_gate", "coordinator", "quality_gate"]
+    assert "fact_review_agent" in outputs["agents"]
+    assert outputs["agents"]["fact_review_agent"].input_payload["reviewed_agent_outputs"]
+    assert summaries["final_report"]["output_mode"] == "accepted"
+    assert outputs["observe_outputs"] == {}
+    assert (
+        outputs["gold_runtime_summary"]["accepted_outputs"]["final_report_paths"] == summaries["final_report"]["paths"]
+    )
+    assert (
+        outputs["strategy_card"].input_snapshot_ids["coordinator"] == outputs["agents"]["coordinator_agent"].snapshot_id
+    )
+
+
+def test_composite_analysis_pipeline_primary_pass_rejects_empty_renderer_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+    from apps.worker import composite_analysis_pipeline as pipeline_module
+    from apps.worker import runner
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    primary = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.7,
+    )
+    monkeypatch.setattr(runner, "evaluate_quality_gate", lambda **_: primary)
+    monkeypatch.setattr(
+        pipeline_module,
+        "write_final_report",
+        lambda **_: {"artifact_type": "final_report", "paths": [], "skipped": False},
+    )
+    monkeypatch.setattr(
+        pipeline_module,
+        "write_strategy_card",
+        lambda **_: {"artifact_type": "strategy_card", "paths": [], "skipped": False},
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="accepted output materialization produced no final_report paths",
+    ):
+        _run_composite_analysis_pipeline(
+            storage_root=tmp_path,
+            snapshot=_make_rich_snapshot(run_id="run-empty-render-paths"),
+            run_id="run-empty-render-paths",
+            created_at=_CREATED_AT,
+        )
+
+    report_agent_path = (
+        tmp_path
+        / "analysis"
+        / "gold_mainlines"
+        / _TRADE_DATE
+        / "run-empty-render-paths"
+        / "agent_outputs"
+        / "report_render_output.json"
+    )
+    assert not report_agent_path.exists()
+
+
+def test_accepted_output_validation_rejects_declared_but_missing_artifacts(tmp_path: Path) -> None:
+    from apps.worker.composite_analysis_pipeline import validated_rendered_outputs
+
+    with pytest.raises(
+        RuntimeError,
+        match="accepted final_report artifact is not materialized",
+    ):
+        validated_rendered_outputs(
+            storage_root=tmp_path,
+            snapshot_id="snapshot:missing-artifacts",
+            report_result={
+                "artifact_type": "final_report",
+                "paths": [str(tmp_path / "outputs" / "final_report" / "missing.md")],
+            },
+            card_result={
+                "artifact_type": "strategy_card",
+                "paths": [str(tmp_path / "outputs" / "strategy_card" / "missing.json")],
+            },
+            publish_allowed=True,
+        )
+
+
+def test_composite_analysis_pipeline_synthesizes_from_coordinator_after_post_gate_rejects(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+    from apps.worker import runner
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    primary_decision = QualityGateDecision(
+        action=QualityGateAction.FALLBACK,
+        review_status="needs_review",
+        publish_allowed=True,
+        fallback_recommended=True,
+        findings=[
+            {
+                "code": "unsupported_claim",
+                "severity": "fallback",
+                "message": "Unsupported primary conclusion.",
+                "evidence": {},
+            }
+        ],
+        fallback_actions=["fallback_reanalyze"],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.76,
+    )
+    fallback_decision = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.55,
+    )
+    monkeypatch.setattr(runner, "evaluate_quality_gate", lambda **_: primary_decision)
+    monkeypatch.setattr("apps.analysis.agents.fallback_executor.evaluate_quality_gate", lambda **_: fallback_decision)
+
+    snapshot = _make_rich_snapshot(run_id="run-composite-fallback")
+    summaries, composite_outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-composite-fallback",
+        created_at=_CREATED_AT,
+    )
+
+    assert "fallback_synthesis_agent" in composite_outputs["agents"]
+    assert "fact_review_agent" in composite_outputs["agents"]
+    fallback = composite_outputs["agents"]["fallback_synthesis_agent"]
+    projection = composite_outputs["agents"]["report_observation_projection"]
+    assert projection.module == "report_observation_projection"
+    assert projection.summary.startswith("Observe and wait.")
+    assert projection is not fallback
+    assert not fallback.summary.startswith("Observe and wait.")
+    assert fallback.input_payload["fallback_of"]["agent_name"] == "coordinator_agent"
+    assert summaries["final_report"]["pre_coordinator_quality_gate_decision"]["action"] == "fallback"
+    assert summaries["final_report"]["post_coordinator_quality_gate_decision"]["action"] == "fallback"
+    assert summaries["final_report"]["fallback_task_results"][0]["task_type"] == "fallback_reanalyze"
+    assert summaries["final_report"]["agent_loop_decision"]["fallback_trace"]["accepted_output"] is None
+    assert summaries["final_report"]["publish_allowed"] is False
+    assert composite_outputs["strategy_card"].bias.value == "neutral"
+    assert "No strong conclusion" in composite_outputs["strategy_card"].scenario_summary
+    assert (
+        composite_outputs["observe_outputs"]["final_report_paths"]
+        == summaries["final_report"]["paths"]
+    )
+    assert composite_outputs["gold_runtime_summary"]["accepted_outputs"] == {}
+
+
+def test_composite_analysis_pipeline_post_gate_can_reject_coordinator_after_pre_gate_passes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+    from apps.worker import runner
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    pre_gate = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.68,
+    )
+    post_gate = QualityGateDecision(
+        action=QualityGateAction.BLOCK_PUBLISH,
+        review_status="blocked",
+        publish_allowed=False,
+        findings=[
+            {
+                "code": "active_blockers_present",
+                "severity": "blocker",
+                "message": "Coordinator introduced an active blocker.",
+                "evidence": {},
+            }
+        ],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.68,
+    )
+    gate_inputs: list[list[str]] = []
+
+    def evaluate_in_order(**kwargs):
+        gate_inputs.append([output.agent_name for output in kwargs["agent_outputs"]])
+        return pre_gate if len(gate_inputs) == 1 else post_gate
+
+    monkeypatch.setattr(runner, "evaluate_quality_gate", evaluate_in_order)
+
+    summaries, composite_outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-post-coordinator-gate"),
+        run_id="run-post-coordinator-gate",
+        created_at=_CREATED_AT,
+    )
+
+    assert "coordinator_agent" not in gate_inputs[0]
+    assert "coordinator_agent" in gate_inputs[1]
+    assert summaries["final_report"]["pre_coordinator_quality_gate_decision"]["action"] == "pass"
+    assert summaries["final_report"]["post_coordinator_quality_gate_decision"]["action"] == "block_publish"
+    assert summaries["final_report"]["quality_gate_decision"]["action"] == "block_publish"
+    assert summaries["final_report"]["publish_allowed"] is False
+    assert composite_outputs["agent_loop_decision"].accepted_output.source == "none"
+    assert composite_outputs["agents"]["fallback_synthesis_agent"].input_payload["fallback_of"][
+        "agent_name"
+    ] == "coordinator_agent"
+
+
+def test_composite_analysis_pipeline_executes_cme_options_reparse_when_gate_requires_reparse(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+    from apps.worker import runner
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    primary_decision = QualityGateDecision(
+        action=QualityGateAction.FALLBACK,
+        review_status="needs_review",
+        publish_allowed=True,
+        fallback_recommended=True,
+        manual_review_required=True,
+        findings=[
+            {
+                "code": "parse_or_required_field_quality_gap",
+                "severity": "fallback",
+                "message": "Parse gap.",
+                "evidence": {},
+            }
+        ],
+        fallback_actions=["fallback_reparse"],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.58,
+    )
+    fallback_decision = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.55,
+    )
+    monkeypatch.setattr(runner, "evaluate_quality_gate", lambda **_: primary_decision)
+    monkeypatch.setattr("apps.analysis.agents.quality_gate.evaluate_quality_gate", lambda **_: fallback_decision)
+
+    snapshot = _make_rich_snapshot(run_id="run-composite-reparse")
+    summaries, composite_outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-composite-reparse",
+        created_at=_CREATED_AT,
+    )
+
+    task_results = summaries["final_report"]["fallback_task_results"]
+    assert task_results[0]["task_type"] == "fallback_reparse"
+    assert task_results[0]["status"] == "observation_only"
+    assert task_results[0]["execution_status"] == "success"
+    assert task_results[0]["fallback_output_agent"] == "cme_options_reparse_agent"
+    assert task_results[0]["publish_ready_after_correction"] is False
+    assert "cme_options_reparse_agent" in composite_outputs["agents"]
+    assert composite_outputs["agents"]["cme_options_reparse_agent"].input_payload["fallback_task"] == "fallback_reparse"
+    assert task_results[1]["task_type"] == "fallback_conservative_synthesis"
+    assert summaries["final_report"]["publish_allowed"] is False
+    assert summaries["final_report"]["output_mode"] == "observe"
+    assert composite_outputs["agent_loop_decision"].accepted_output.source == "none"
+
+
+def test_composite_analysis_pipeline_binds_snapshot_id_to_outputs(tmp_path: Path) -> None:
+    """All composite analysis outputs must bind to the input snapshot_id."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-snapshot-id")
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-snapshot-id",
+        created_at=_CREATED_AT,
+    )
+
+    snapshot_id = snapshot["snapshot_id"]
+    assert summaries["final_report"]["snapshot_id"] == snapshot_id
+    assert summaries["strategy_card"]["snapshot_id"] == snapshot_id
+
+    # strategy_card input_snapshot_ids must include analysis_snapshot
+    input_ids = summaries["strategy_card"]["input_snapshot_ids"]
+    assert input_ids["analysis_snapshot"] == snapshot_id
+
+
+def test_composite_analysis_pipeline_idempotent_rerun_preserves_history(tmp_path: Path) -> None:
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-no-overwrite")
+
+    _, first = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-no-overwrite",
+        created_at=_CREATED_AT,
+    )
+
+    _, second = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-no-overwrite",
+        created_at=_CREATED_AT,
+    )
+
+    assert first["report_result"]["paths"] == second["report_result"]["paths"]
+    assert second["report_result"]["skipped"] is True
+    assert second["card_result"]["skipped"] is True
+
+
+def test_enrich_runner_artifact_metadata_skips_inferred_fields_for_missing_file() -> None:
+    from apps.worker.runner import _enrich_runner_artifact_metadata
+
+    artifact = {
+        "artifact_id": "run-1:missing",
+        "artifact_type": "structured_json",
+        "file_path": "/tmp/does-not-exist/premarket_snapshot.json",
+        "label": "keep-me",
+    }
+
+    enriched = _enrich_runner_artifact_metadata(artifact)
+
+    assert enriched == artifact
+    assert "content_type" not in enriched
+    assert "byte_size" not in enriched
+    assert "generated_at" not in enriched
+
+
+def test_composite_analysis_pipeline_no_llm_no_network_calls(tmp_path: Path) -> None:
+    """composite analysis agents are deterministic rule-based post-processors — no LLM, no network."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-no-llm")
+
+    # Run without network/LLM — if any agent tries to make an HTTP call
+    # or invoke an LLM it will fail because we haven't set up any mocks.
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-no-llm",
+        created_at=_CREATED_AT,
+    )
+
+    assert summaries["domain_agents"]["status"] == "success"
+
+
+def test_composite_analysis_pipeline_records_partial_when_snapshot_has_missing_data(tmp_path: Path) -> None:
+    """When macro data is missing, domain agents should produce partial statuses."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-partial")
+    # Remove macro indicators entirely
+    snapshot["macro"] = {"status": "unavailable", "reason": "collector_failed"}
+    # Remove options data too
+    snapshot["options"] = {"status": "unavailable", "reason": "cme_download_failed"}
+
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-partial",
+        created_at=_CREATED_AT,
+    )
+
+    assert summaries["domain_agents"]["macro_status"] == "unavailable"
+    assert summaries["domain_agents"]["options_status"] == "unavailable"
+
+    # final report still renders even with partial inputs
+    report_path = Path(summaries["final_report"]["paths"][0])
+    assert report_path.exists()
+    report_text = report_path.read_text(encoding="utf-8")
+    assert "## 数据质量与限制" in report_text  # unavailable agents produce warnings
+    assert "unavailable" in report_text.lower()
+
+
+def test_composite_analysis_pipeline_no_execution_language_in_outputs(tmp_path: Path) -> None:
+    """Strategy card and report must contain no executable trading language."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-no-exec")
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-no-exec",
+        created_at=_CREATED_AT,
+    )
+
+    # Strategy card
+    json_path = Path(summaries["strategy_card"]["paths"][0])
+    md_path = Path(summaries["strategy_card"]["paths"][1])
+    json_text = json_path.read_text(encoding="utf-8").lower()
+    md_text = md_path.read_text(encoding="utf-8").lower()
+
+    for forbidden in ("buy", "sell", "enter", "stop loss", "take profit"):
+        assert forbidden not in json_text, f"forbidden '{forbidden}' in strategy_card.json"
+        assert forbidden not in md_text, f"forbidden '{forbidden}' in strategy_card.md"
+
+    # Final report
+    report_path = Path(summaries["final_report"]["paths"][0])
+    report_text = report_path.read_text(encoding="utf-8").lower()
+    for forbidden in ("buy", "sell", "enter", "stop loss", "take profit"):
+        assert forbidden not in report_text, f"forbidden '{forbidden}' in final_report.md"
+
+
+def test_composite_analysis_pipeline_source_refs_flow_through(tmp_path: Path) -> None:
+    """composite analysis outputs must carry source_refs from snapshot + agents."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-source-refs")
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-source-refs",
+        created_at=_CREATED_AT,
+    )
+
+    # Check strategy_card.json has source_refs
+    json_path = Path(summaries["strategy_card"]["paths"][0])
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    assert "source_refs" in data
+    assert isinstance(data["source_refs"], list)
+    assert len(data["source_refs"]) > 0
+
+
+def test_composite_analysis_pipeline_strategy_card_consumes_gold_macro_conditions(tmp_path: Path) -> None:
+    """GoldMacroOverview should reach strategy_card as conditional research signals."""
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot(run_id="run-gold-macro-conditions")
+    snapshot["news"] = {
+        "status": "available",
+        "data": {
+            "gold_macro_overview": {
+                "asset": "XAUUSD",
+                "as_of": "2026-06-30T00:00:00Z",
+                "phase": "macro_verification",
+                "dominant_mainline": "real_rates_usd",
+                "net_bias": "mixed",
+                "driver_conflict": {"verification_needed": ["real_rate_response_needed"]},
+                "verification_matrix": [
+                    {"label": "多源确认", "status": "pending"},
+                    {"label": "实际利率确认", "status": "pending"},
+                ],
+            }
+        },
+    }
+
+    summaries, _ = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=snapshot,
+        run_id="run-gold-macro-conditions",
+        created_at=_CREATED_AT,
+    )
+
+    json_path = Path(summaries["strategy_card"]["paths"][0])
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    assert data["gold_macro_conditions"]["dominant_mainline"] == "real_rates_usd"
+    assert data["gold_macro_conditions"]["net_bias"] == "mixed"
+    assert data["trigger_conditions"][0] == ("Gold macro context remains mixed with dominant mainline real_rates_usd.")
+    assert any("Gold macro condition" in item for item in data["confirmation_conditions"])
+    assert any("GoldMacroOverview dominant mainline changes" in item for item in data["invalid_conditions"])
+
+
+def test_composite_analysis_pipeline_rejected_fallback_writes_observe_outputs_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+    from apps.worker import runner
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    primary = QualityGateDecision(
+        action=QualityGateAction.FALLBACK,
+        review_status="needs_review",
+        publish_allowed=True,
+        fallback_recommended=True,
+        findings=[],
+        fallback_actions=["fallback_reanalyze"],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.7,
+    )
+    rejected = QualityGateDecision(
+        action=QualityGateAction.BLOCK_PUBLISH,
+        review_status="blocked",
+        publish_allowed=False,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.3,
+    )
+    monkeypatch.setattr(runner, "evaluate_quality_gate", lambda **_: primary)
+    monkeypatch.setattr("apps.analysis.agents.fallback_executor.evaluate_quality_gate", lambda **_: rejected)
+
+    summaries, outputs = _run_composite_analysis_pipeline(
+        storage_root=tmp_path,
+        snapshot=_make_rich_snapshot(run_id="run-rejected-fallback"),
+        run_id="run-rejected-fallback",
+        created_at=_CREATED_AT,
+    )
+
+    assert summaries["final_report"]["output_mode"] == "observe"
+    assert summaries["final_report"]["publish_allowed"] is False
+    assert outputs["gold_runtime_summary"]["accepted_outputs"] == {}
+    assert outputs["observe_outputs"]["final_report_paths"] == summaries["final_report"]["paths"]
+    card = outputs["strategy_card"]
+    assert card.bias.value == "neutral"
+    assert "Observe and wait" in card.scenario_summary
+    assert any("QualityGate passes" in item for item in card.trigger_conditions)
+    assert any("publish_allowed is false" in item for item in card.invalid_conditions)
+    assert any("observe_wait" in item for item in card.watchlist)
+    assert outputs["gold_runtime_summary"]["executed_agents"] == ["report_render_agent"]
+
+
+def test_composite_analysis_pipeline_renderer_failure_preserves_analysis_artifacts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.worker.runner import _run_composite_analysis_pipeline
+
+    overview_path = (
+        tmp_path / "analysis" / "gold_mainlines" / _TRADE_DATE / "run-render-fails" / "gold_macro_overview.json"
+    )
+    overview_path.parent.mkdir(parents=True)
+    overview_path.write_text('{"status":"partial"}\n', encoding="utf-8")
+
+    def fail_strategy_card(**_: object) -> dict:
+        raise RuntimeError("strategy renderer failed")
+
+    monkeypatch.setattr(
+        "apps.worker.composite_analysis_pipeline.write_strategy_card",
+        fail_strategy_card,
+    )
+
+    with pytest.raises(RuntimeError, match="strategy renderer failed"):
+        _run_composite_analysis_pipeline(
+            storage_root=tmp_path,
+            snapshot=_make_rich_snapshot(run_id="run-render-fails"),
+            run_id="run-render-fails",
+            created_at=_CREATED_AT,
+        )
+
+    assert overview_path.read_text(encoding="utf-8") == '{"status":"partial"}\n'
+    assert not (overview_path.parent / "agent_outputs" / "report_render_output.json").exists()
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Full runner integration tests (with DB + mocked pipelines)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_run_premarket_with_composite_analysis_writes_all_artifacts(tmp_path: Path) -> None:
+    """Full premarket run with mocked steps should produce composite analysis outputs."""
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+
+    db = _make_db_session(tmp_path)
+    ensure_execution_tables(db)
+    task = _make_task_with_steps(
+        db,
+        [
+            "macro_collect",
+            "macro_feature",
+            "report_render",
+            "cme_download",
+            "cme_parse",
+            "cme_ingest",
+            "option_wall",
+        ],
+    )
+
+    def mock_cme_step(step_name, state, **kwargs):
+        if step_name == "option_wall":
+            state.snapshot_dict = {
+                "trade_date": _TRADE_DATE,
+                "wall_scores": [{"strike": 3300, "wall_score": 0.82, "wall_type": "put", "side": "support"}],
+                "support_resistance": {
+                    "support": [{"strike": 3250, "score": 0.7}],
+                    "resistance": [{"strike": 3400, "score": 0.6}],
+                },
+                "intent": {"type": "supportive", "score": 0.65},
+                "gex": {
+                    "netgex_aggregate": {"gamma_zero": {"price": 3350}},
+                    "by_expiry": {
+                        "2026-06": {
+                            "summary": {"net_gex": 2500, "dominant_side": "positive"},
+                            "iv_skew": {"risk_reversal_25d": 0.15},
+                        }
+                    },
+                },
+                "walls": {"block_pnt_walls": [{"strike": 3320, "block": 120, "pnt": 80}]},
+                "data_source": {
+                    "status": "FINAL",
+                    "input_snapshot_ids": {"raw_file_sha256": "abc123"},
+                    "expiries": ["2026-06", "2026-07"],
+                },
+                "data_quality": {"categories": {"prelim_data": 0}, "warnings": []},
+            }
+        return {"step": step_name, "status": "success"}
+
+    def mock_macro_step(step_name, state, **kwargs):
+        if step_name == "report_render":
+            state.snapshot_dict = {
+                "as_of": _TRADE_DATE,
+                "indicators": {
+                    "DXY": {"value": 101.50, "change_1w": -0.80, "unit": "index"},
+                    "DGS10": {"value": 4.42, "change_1w": -0.12, "unit": "percent"},
+                    "T10YIE": {"value": 2.15, "change_1w": -0.03, "unit": "percent"},
+                    "RRPONTSYD": {"value": 180.5, "change_1w": -12.3, "unit": "billions_usd"},
+                    "TGA": {"value": 720.1, "change_1w": 45.2, "unit": "billions_usd"},
+                    "SOFR": {"value": 4.33, "change_1w": 0.0, "unit": "percent"},
+                    "EFFR": {"value": 4.33, "unit": "percent"},
+                    "IORB": {"value": 4.40, "unit": "percent"},
+                },
+                "source_refs": [{"symbol": "DGS10", "source": "fred"}],
+            }
+        return {"step": step_name, "status": "success"}
+
+    pass_decision = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.68,
+    )
+    with (
+        patch("apps.worker.pipelines.cme.run_cme_step", side_effect=mock_cme_step),
+        patch("apps.worker.pipelines.macro.run_macro_step", side_effect=mock_macro_step),
+        patch("apps.worker.runner.evaluate_quality_gate", return_value=pass_decision),
+    ):
+        from apps.worker.runner import run_premarket
+
+        result = run_premarket(db, task.id, storage_root=tmp_path)
+
+    assert result == TaskStatus.success
+
+    # ── Verify composite analysis artifacts exist ──
+    run_id = str(task.id)
+    base = tmp_path / "outputs"
+
+    # Final report
+    report_path = base / "final_report" / "XAUUSD" / _TRADE_DATE / run_id / "final_report.md"
+    assert report_path.exists(), f"Missing: {report_path}"
+    report = report_path.read_text(encoding="utf-8")
+    assert "# XAUUSD 相关报告" in report
+    research_report = json.loads(report_path.with_name("structured_report.json").read_text())
+    assert research_report["version"]["report_version"] == "1.0.0"
+    assert len(research_report["sections"]) == 11
+
+    # Strategy card may use build_strategy_card's extracted/fallback date.
+    sc_json_candidates = list(base.glob(f"strategy_card/XAUUSD/*/{run_id}/strategy_card.json"))
+    sc_md_candidates = list(base.glob(f"strategy_card/XAUUSD/*/{run_id}/strategy_card.md"))
+    report_agent_path = (
+        tmp_path / "analysis" / "gold_mainlines" / _TRADE_DATE / run_id / "agent_outputs" / "report_render_output.json"
+    )
+    assert len(sc_json_candidates) == 1, f"Expected one strategy_card.json for {run_id}"
+    assert len(sc_md_candidates) == 1, f"Expected one strategy_card.md for {run_id}"
+    assert report_agent_path.exists()
+
+    # ── Verify step summaries include composite analysis steps ──
+    summaries_candidates = list(base.glob(f"run/*/{run_id}/step_summaries.json"))
+    assert len(summaries_candidates) == 1, f"Expected one step_summaries.json for {run_id}"
+    summaries = json.loads(summaries_candidates[0].read_text(encoding="utf-8"))
+    assert "domain_agents" in summaries["steps"]
+    assert "final_report" in summaries["steps"]
+    gold_policy_runtime = summaries["steps"]["gold_policy_runtime"]
+    assert gold_policy_runtime["status"] == "success"
+    assert gold_policy_runtime["execution_mode"] == "shadow"
+    assert gold_policy_runtime["current_snapshot_id"].startswith("feature_snapshot.v2:")
+    assert gold_policy_runtime["previous_lookup"] == {
+        "status": "missing",
+        "reason_code": "previous_feature_snapshot_missing",
+        "source_path": None,
+    }
+
+    gold_policy_paths = list(
+        (tmp_path / "analysis" / "gold_mainlines" / _TRADE_DATE / run_id).glob(
+            "*.v2.json"
+        )
+    )
+    assert {path.name for path in gold_policy_paths} >= {
+        "feature_snapshot.v2.json",
+        "gold_analysis_decision.v2.json",
+        "gold_price_attribution.v2.json",
+    }
+
+    support_artifact_paths = {
+        row.file_path for row in db.query(RunArtifact).filter(RunArtifact.run_id == task.id).all()
+    }
+    assert any(path.endswith("premarket_snapshot.json") for path in support_artifact_paths)
+    assert any(path.endswith("step_summaries.json") for path in support_artifact_paths)
+    assert any(path.endswith("run_provenance.json") for path in support_artifact_paths)
+    assert "strategy_card" in summaries["steps"]
+
+    run_artifacts = db.query(RunArtifact).filter(RunArtifact.run_id == task.id).all()
+    artifacts_by_path = {artifact.file_path: artifact for artifact in run_artifacts}
+    assert str(report_path) in artifacts_by_path
+    assert str(sc_json_candidates[0]) in artifacts_by_path
+    assert str(sc_md_candidates[0]) in artifacts_by_path
+    assert str(report_agent_path) in artifacts_by_path
+    report_artifact = artifacts_by_path[str(report_path)]
+    strategy_card_json_artifact = artifacts_by_path[str(sc_json_candidates[0])]
+    strategy_card_md_artifact = artifacts_by_path[str(sc_md_candidates[0])]
+    assert report_artifact.content_type == "text/markdown"
+    assert report_artifact.byte_size == report_path.stat().st_size
+    assert strategy_card_json_artifact.content_type == "application/json"
+    assert strategy_card_json_artifact.byte_size == sc_json_candidates[0].stat().st_size
+    assert strategy_card_md_artifact.content_type == "text/markdown"
+    assert strategy_card_md_artifact.byte_size == sc_md_candidates[0].stat().st_size
+    assert any(artifact.artifact_type == "analysis_md" for artifact in run_artifacts)
+    shadow_artifacts = [
+        artifact
+        for artifact in run_artifacts
+        if artifact.artifact_metadata.get("execution_mode") == "shadow"
+    ]
+    assert len(shadow_artifacts) == 3
+    assert all(artifact.artifact_metadata["output_mode"] == "observe" for artifact in shadow_artifacts)
+
+
+def test_run_premarket_with_composite_analysis_registers_report_registry_entries(tmp_path: Path) -> None:
+    """Full premarket run should register final report + strategy card into report registry."""
+    from apps.analysis.agents.quality_gate_evaluator import QualityGateAction, QualityGateDecision
+
+    db = _make_db_session(tmp_path)
+    ensure_execution_tables(db)
+    ensure_report_tables(db)
+    task = _make_task_with_steps(
+        db,
+        [
+            "macro_collect",
+            "macro_feature",
+            "report_render",
+            "cme_download",
+            "cme_parse",
+            "cme_ingest",
+            "option_wall",
+        ],
+    )
+
+    def mock_cme_step(step_name, state, **kwargs):
+        if step_name == "option_wall":
+            state.snapshot_dict = {
+                "trade_date": _TRADE_DATE,
+                "wall_scores": [{"strike": 3300, "wall_score": 0.82, "wall_type": "put", "side": "support"}],
+                "support_resistance": {
+                    "support": [{"strike": 3250, "score": 0.7}],
+                    "resistance": [{"strike": 3400, "score": 0.6}],
+                },
+                "intent": {"type": "supportive", "score": 0.65},
+                "gex": {
+                    "netgex_aggregate": {"gamma_zero": {"price": 3350}},
+                    "by_expiry": {
+                        "2026-06": {
+                            "summary": {"net_gex": 2500, "dominant_side": "positive"},
+                            "iv_skew": {"risk_reversal_25d": 0.15},
+                        }
+                    },
+                },
+                "walls": {"block_pnt_walls": [{"strike": 3320, "block": 120, "pnt": 80}]},
+                "data_source": {
+                    "status": "FINAL",
+                    "input_snapshot_ids": {"raw_file_sha256": "abc123"},
+                    "expiries": ["2026-06", "2026-07"],
+                },
+                "data_quality": {"categories": {"prelim_data": 0}, "warnings": []},
+            }
+        return {"step": step_name, "status": "success"}
+
+    def mock_macro_step(step_name, state, **kwargs):
+        if step_name == "report_render":
+            state.snapshot_dict = {
+                "as_of": _TRADE_DATE,
+                "indicators": {
+                    "DXY": {"value": 101.50, "change_1w": -0.80, "unit": "index"},
+                    "DGS10": {"value": 4.42, "change_1w": -0.12, "unit": "percent"},
+                    "T10YIE": {"value": 2.15, "change_1w": -0.03, "unit": "percent"},
+                    "RRPONTSYD": {"value": 180.5, "change_1w": -12.3, "unit": "billions_usd"},
+                    "TGA": {"value": 720.1, "change_1w": 45.2, "unit": "billions_usd"},
+                    "SOFR": {"value": 4.33, "change_1w": 0.0, "unit": "percent"},
+                    "EFFR": {"value": 4.33, "unit": "percent"},
+                    "IORB": {"value": 4.40, "unit": "percent"},
+                },
+                "source_refs": [{"symbol": "DGS10", "source": "fred"}],
+            }
+        return {"step": step_name, "status": "success"}
+
+    pass_decision = QualityGateDecision(
+        action=QualityGateAction.PASS,
+        review_status="pass",
+        publish_allowed=True,
+        findings=[],
+        source_ref_count=1,
+        evidence_item_count=1,
+        max_confidence=0.68,
+    )
+    with (
+        patch("apps.worker.pipelines.cme.run_cme_step", side_effect=mock_cme_step),
+        patch("apps.worker.pipelines.macro.run_macro_step", side_effect=mock_macro_step),
+        patch("apps.worker.runner.evaluate_quality_gate", return_value=pass_decision),
+    ):
+        from apps.worker.runner import run_premarket
+
+        result = run_premarket(db, task.id, storage_root=tmp_path)
+
+    assert result == TaskStatus.success
+
+    run_id = str(task.id)
+    final_report_id = f"final_report:{run_id}"
+    strategy_card_id = f"strategy_card:{run_id}"
+
+    report_items = {row.report_id: row for row in db.query(ReportItem).filter(ReportItem.run_id == run_id).all()}
+    assert set(report_items) >= {final_report_id, strategy_card_id}
+
+    final_report_item = report_items[final_report_id]
+    strategy_card_item = report_items[strategy_card_id]
+    assert final_report_item.family == "final_report_markdown"
+    assert strategy_card_item.family == "strategy_card"
+    assert final_report_item.trade_date.isoformat() == _TRADE_DATE
+    assert strategy_card_item.trade_date.isoformat() == _TRADE_DATE
+    assert final_report_item.snapshot_id == strategy_card_item.snapshot_id
+    assert final_report_item.source_refs
+    assert strategy_card_item.source_refs
+    assert final_report_item.report_metadata["publish_allowed"] is True
+    assert final_report_item.report_metadata["output_mode"] == "accepted"
+
+    report_artifacts = (
+        db.query(ReportArtifact).filter(ReportArtifact.report_id.in_([final_report_id, strategy_card_id])).all()
+    )
+    artifacts_by_report = {}
+    for artifact in report_artifacts:
+        artifacts_by_report.setdefault(artifact.report_id, []).append(artifact)
+    assert {artifact.artifact_type for artifact in artifacts_by_report[final_report_id]} == {
+        "analysis_md",
+        "structured_json",
+    }
+    assert {artifact.artifact_type for artifact in artifacts_by_report[strategy_card_id]} == {
+        "analysis_md",
+        "structured_json",
+    }
+
+    primary_artifacts = {artifact.report_id: artifact for artifact in report_artifacts if artifact.is_primary}
+    assert primary_artifacts[final_report_id].content_type == "text/markdown"
+    assert primary_artifacts[strategy_card_id].content_type == "application/json"
+
+    for artifact in report_artifacts:
+        assert artifact.storage_backend == "local_fs"
+        assert artifact.sha256
+        assert artifact.byte_size is not None
+        assert artifact.generated_at is not None
+        assert artifact.source_refs
+
+
+def test_report_registry_sink_refuses_observation_outputs() -> None:
+    from apps.worker.report_registry_sink import register_composite_report_registry_entries
+
+    class ObservationDecision:
+        publish_allowed = False
+
+    register_composite_report_registry_entries(
+        object(),
+        run_id="observe-run",
+        composite_outputs={"agent_loop_decision": ObservationDecision()},
+        analysis_snapshot={"snapshot_id": "observe-snapshot"},
+    )
+
+
+def test_v4_composite_keeps_diagnostic_when_model_generation_is_unavailable(tmp_path: Path):
+    from copy import deepcopy
+    from apps.features.research.daily import build_daily_research_features
+    from apps.features.research.workflow import build_gold_workflow
+    from apps.features.research.production_shadow import apply_production_shadow_features
+    from apps.features.research.state import build_state_proposal
+    from apps.worker.composite_analysis_pipeline import run_composite_analysis_pipeline
+
+    snapshot = _make_rich_snapshot()
+    snapshot['daily_research'] = build_daily_research_features(snapshot)
+    flow = apply_production_shadow_features(snapshot, build_gold_workflow(snapshot))
+    flow['reader_report_version'] = 'gold_reader.v4'
+    flow['state_record'] = build_state_proposal(snapshot, flow)
+    snapshot['gold_workflow'] = flow
+    before = deepcopy(snapshot)
+    _, outputs = run_composite_analysis_pipeline(storage_root=tmp_path,
+        snapshot=snapshot, run_id=snapshot['run_id'], created_at=_CREATED_AT)
+    assert outputs["report_result"] is None
+    assert outputs["card_result"] is None
+    diagnostic = json.loads(Path(outputs["diagnostic_result"]["paths"][0]).read_text())
+    assert diagnostic["status"] == "blocked"
+    assert diagnostic["snapshot_id"] == snapshot["snapshot_id"]
+    assert diagnostic["run_id"] == snapshot["run_id"]
+    assert not list((tmp_path / "outputs").rglob("final_report.md"))
+    assert snapshot == before
+
+
+def test_report_registry_sink_rejects_failed_research_even_with_existing_file(tmp_path: Path):
+    from types import SimpleNamespace
+    from apps.worker.report_registry_sink import register_composite_report_registry_entries
+    from database.models.analysis import ensure_analysis_tables
+
+    db = _make_db_session(tmp_path)
+    ensure_analysis_tables(db)
+    ensure_report_tables(db)
+    report = tmp_path / "final_report.md"
+    report.write_text("# Research observation\n")
+    structured = tmp_path / "structured_report.json"
+    structured.write_text('{"sections": []}')
+    snapshot = {"snapshot_id": "research-input", "trade_date": _TRADE_DATE,
+                "source_refs": [{"source": "fred", "raw_path": "raw/source.json"}],
+                "input_snapshot_ids": {"macro": "macro-input"},
+                "daily_research": {"schema_version": "daily_research.v1"}}
+    register_composite_report_registry_entries(
+        db, run_id="research-run", analysis_snapshot=snapshot,
+        composite_outputs={"agent_loop_decision": SimpleNamespace(publish_allowed=False, review_status="blocked"),
+                           "report_result": {"paths": [str(report), str(structured)]}},
+    )
+    rows = db.query(ReportItem).all()
+    assert rows == []
+    assert db.query(ReportArtifact).all() == []
+    assert report.read_text() == "# Research observation\n"
+
+
+def test_run_premarket_blocks_composite_analysis_when_pre_analysis_gate_blocks(tmp_path: Path) -> None:
+    db = _make_db_session(tmp_path)
+    task = _make_task_with_steps(db, ["macro_collect", "macro_feature", "report_render"])
+    gate_path = tmp_path / "orchestration" / _TRADE_DATE / "pre_analysis_gate.json"
+    gate_path.parent.mkdir(parents=True, exist_ok=True)
+    gate_path.write_text(
+        json.dumps(
+            {
+                "trade_date": _TRADE_DATE,
+                "decision": "block",
+                "status": "blocked",
+                "can_run_full_analysis": False,
+                "blocked_outputs": ["full analysis", "knowledge distillation"],
+                "source_ref": f"monitoring/{_TRADE_DATE}/downstream_readiness.json",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    def mock_macro_step(step_name, state, **kwargs):
+        if step_name == "report_render":
+            state.snapshot_dict = {
+                "as_of": _TRADE_DATE,
+                "indicators": {"DXY": {"value": 101.5, "unit": "index"}},
+                "source_refs": [{"source": "fred", "symbol": "DXY"}],
+            }
+        return {"step": step_name, "status": "success"}
+
+    def fail_if_composite_runs(*args, **kwargs):
+        raise AssertionError("composite analysis should be blocked by pre_analysis_gate")
+
+    with (
+        patch("apps.worker.pipelines.macro.run_macro_step", side_effect=mock_macro_step),
+        patch("apps.worker.runner._run_composite_analysis_pipeline", side_effect=fail_if_composite_runs),
+    ):
+        from apps.worker.runner import run_premarket
+
+        result = run_premarket(db, task.id, storage_root=tmp_path)
+
+    assert result == TaskStatus.partial_success
+    run_id = str(task.id)
+    assert not (tmp_path / "outputs" / "final_report" / "XAUUSD" / _TRADE_DATE / run_id / "final_report.md").exists()
+    summaries_candidates = list((tmp_path / "outputs").glob(f"run/*/{run_id}/step_summaries.json"))
+    assert len(summaries_candidates) == 1
+    summaries = json.loads(summaries_candidates[0].read_text(encoding="utf-8"))
+    assert summaries["steps"]["pre_analysis_gate"]["decision"] == "block"
+    assert summaries["steps"]["composite_analysis_pipeline"]["status"] == "blocked"
+    assert summaries["steps"]["composite_analysis_pipeline"]["blocked_outputs"] == [
+        "full analysis",
+        "knowledge distillation",
+    ]
+
+
+def test_run_premarket_does_not_start_composite_agents_when_readiness_is_missing(tmp_path: Path) -> None:
+    from dagster_finance.ops.premarket_gate import evaluate_premarket_readiness
+
+    db = _make_db_session(tmp_path)
+    task = _make_task_with_steps(db, ["macro_collect", "macro_feature", "report_render"])
+
+    def mock_macro_step(step_name, state, **kwargs):
+        if step_name == "report_render":
+            state.snapshot_dict = {
+                "as_of": _TRADE_DATE,
+                "indicators": {"DXY": {"value": 101.5, "unit": "index"}},
+                "source_refs": [{"source": "fred", "symbol": "DXY"}],
+            }
+        return {"step": step_name, "status": "success"}
+
+    def fail_if_composite_runs(*args, **kwargs):
+        raise AssertionError("composite agents must not start without downstream readiness")
+
+    with (
+        patch("apps.worker.pipelines.macro.run_macro_step", side_effect=mock_macro_step),
+        patch("apps.worker.runner._run_composite_analysis_pipeline", side_effect=fail_if_composite_runs),
+        patch("apps.worker.runner._evaluate_premarket_readiness", side_effect=evaluate_premarket_readiness),
+    ):
+        from apps.worker.runner import run_premarket
+
+        result = run_premarket(db, task.id, storage_root=tmp_path)
+
+    assert result == TaskStatus.partial_success
+    run_id = str(task.id)
+    summaries_candidates = list((tmp_path / "outputs").glob(f"run/*/{run_id}/step_summaries.json"))
+    assert len(summaries_candidates) == 1
+    summaries = json.loads(summaries_candidates[0].read_text(encoding="utf-8"))
+    assert summaries["steps"]["pre_analysis_gate"]["reason_code"] == "downstream_readiness_missing"
+    assert summaries["steps"]["composite_analysis_pipeline"]["status"] == "blocked"
+
+
+@pytest.mark.parametrize(("failure", "expected", "summary_status"), [
+    ("Bearer test-credential /home/service/private/report.json "
+     "postgresql://svc:secret@db.internal/tasks prompt: private prompt fixture",
+     "TimeoutError: details redacted", None),
+    ("Network error: provider timed out", "Network error: provider timed out", None),
+    ("Network error: CME download failed", "Network error: CME download failed", "failed"),
+    ("X-API-Key DUMMY", "TimeoutError: details redacted", None),
+    ("X-API-Key DUMMY", "Error details redacted", "failed"),
+    ("provider returned completion: private fixture", "Error details redacted", "failed"),
+    ("", "Unknown pipeline summary status: mystery", "mystery"),
+])
+def test_run_premarket_projects_step_failure_text(tmp_path: Path, failure, expected, summary_status) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from apps.api.routes.execution_read_routes import router as execution_router
+    from apps.api.routes.premarket_routes import router as task_router
+    from apps.api.services import premarket_task_service
+    from apps.api.services.page_data_boundary import PageDataBoundaryMiddleware
+    from apps.worker.runner import run_premarket
+    from database.models.engine import get_db
+
+    def dispatch(**kwargs):
+        if summary_status is None:
+            raise TimeoutError(failure)
+        return {"status": summary_status, "error": failure}
+
+    with _make_db_session(tmp_path) as db, patch("apps.worker.runner._dispatch_premarket_step", side_effect=dispatch):
+        task = _make_task_with_steps(db, ["macro_collect"])
+        assert run_premarket(db, task.id, storage_root=tmp_path) == TaskStatus.failed
+        db.refresh(task)
+        [step] = task.steps
+        assert step.status == StepStatus.failed
+        assert step.error == expected
+        if summary_status is None:
+            assert step.error_type == "network_timeout" and step.retryable
+            assert json.loads(step.error_json) == {"exception_type": "TimeoutError", "message": expected}
+        if summary_status == "failed":
+            assert json.loads(step.output_json)["error"] == expected
+
+        factory = sessionmaker(bind=db.get_bind())
+        task_id = task.id
+
+    def session():
+        with factory() as db:
+            yield db
+
+    app = FastAPI()
+    app.include_router(task_router)
+    app.include_router(execution_router)
+    app.add_middleware(PageDataBoundaryMiddleware)
+    app.dependency_overrides[get_db] = session
+    with patch.object(premarket_task_service, "database_reachable", return_value=True), TestClient(app) as client:
+        for prefix in ("/tasks", "/api/tasks"):
+            logs = client.get(f"{prefix}/{task_id}/logs")
+            assert logs.status_code == 200
+            [record] = logs.json()
+            assert record["error"] == expected
+            assert "DUMMY" not in logs.text
+        steps = client.get(f"/api/runs/{task_id}/steps")
+        assert steps.status_code == 200
+        [record] = steps.json()["steps"]
+        assert record["error_message"] == expected
+        assert "DUMMY" not in steps.text
+
+
+def test_run_premarket_composite_analysis_not_triggered_when_snapshot_fails(tmp_path: Path) -> None:
+    """When analysis snapshot fails, composite analysis should NOT run (no snapshot to consume)."""
+    db = _make_db_session(tmp_path)
+    task = _make_task_with_steps(db, ["macro_collect", "macro_feature", "report_render"])
+
+    def mock_macro_step(step_name, state, **kwargs):
+        if step_name == "report_render":
+            # Return a snapshot that will cause build_analysis_snapshot to succeed
+            # but then we need the _persist_analysis_snapshot call to fail...
+            # Actually, let's test composite analysis is skipped when the snapshot build fails.
+            # The easiest way: make state.snapshot_dict invalid so build raises.
+            state.snapshot_dict = {"as_of": _TRADE_DATE}
+        return {"step": step_name, "status": "success"}
+
+    # Force _persist_analysis_snapshot to raise
+    def mock_persist(*args, **kwargs):
+        raise RuntimeError("simulated snapshot persistence failure")
+
+    with (
+        patch("apps.worker.pipelines.macro.run_macro_step", side_effect=mock_macro_step),
+        patch("apps.worker.runner._persist_analysis_snapshot", side_effect=mock_persist),
+    ):
+        from apps.worker.runner import run_premarket
+
+        result = run_premarket(db, task.id, storage_root=tmp_path)
+
+    # Should be partial_success — steps succeeded but snapshot failed
+    assert result == TaskStatus.partial_success
+
+    # composite analysis artifacts must NOT exist
+    run_id = str(task.id)
+    base = tmp_path / "outputs"
+    report_path = base / "final_report" / "XAUUSD" / _TRADE_DATE / run_id / "final_report.md"
+    assert not report_path.exists(), "composite analysis should not have run when snapshot failed"
+
+    # Step summaries should record the analysis_snapshot failure.
+    summaries_candidates = list(base.glob(f"run/*/{run_id}/step_summaries.json"))
+    assert len(summaries_candidates) == 1, f"Expected one step_summaries.json for {run_id}"
+    summaries = json.loads(summaries_candidates[0].read_text(encoding="utf-8"))
+    assert summaries["steps"]["analysis_snapshot"]["status"] == "failed"
+    assert "domain_agents" not in summaries["steps"]
+
+
+def test_run_premarket_composite_analysis_failure_recorded_in_summaries(tmp_path: Path) -> None:
+    """When composite analysis pipeline itself fails, the failure is recorded without losing prior steps."""
+    db = _make_db_session(tmp_path)
+    task = _make_task_with_steps(db, ["macro_collect", "macro_feature", "report_render"])
+
+    def mock_macro_step(step_name, state, **kwargs):
+        if step_name == "report_render":
+            state.snapshot_dict = {
+                "as_of": _TRADE_DATE,
+                "indicators": {
+                    "DXY": {"value": 101.50, "change_1w": -0.80, "unit": "index"},
+                    "DGS10": {"value": 4.42, "change_1w": -0.12, "unit": "percent"},
+                    "T10YIE": {"value": 2.15, "change_1w": -0.03, "unit": "percent"},
+                    "RRPONTSYD": {"value": 180.5, "change_1w": -12.3, "unit": "billions_usd"},
+                    "TGA": {"value": 720.1, "change_1w": 45.2, "unit": "billions_usd"},
+                },
+                "source_refs": [],
+            }
+        return {"step": step_name, "status": "success"}
+
+    # Force composite analysis pipeline to fail
+    def mock_composite_analysis_fail(*args, **kwargs):
+        raise RuntimeError("simulated composite analysis agent pipeline failure")
+
+    with (
+        patch("apps.worker.pipelines.macro.run_macro_step", side_effect=mock_macro_step),
+        patch("apps.worker.runner._run_composite_analysis_pipeline", side_effect=mock_composite_analysis_fail),
+    ):
+        from apps.worker.runner import run_premarket
+
+        result = run_premarket(db, task.id, storage_root=tmp_path)
+
+    # composite analysis failure → partial_success (steps succeeded, composite analysis failed)
+    assert result == TaskStatus.partial_success
+
+    run_id = str(task.id)
+    base = tmp_path / "outputs"
+    summaries_candidates = list(base.glob(f"run/*/{run_id}/step_summaries.json"))
+    assert len(summaries_candidates) == 1, f"Expected one step_summaries.json for {run_id}"
+    summaries = json.loads(summaries_candidates[0].read_text(encoding="utf-8"))
+    assert summaries["steps"]["composite_analysis_pipeline"]["status"] == "failed"
+    assert "partial_summary" in summaries["steps"]["composite_analysis_pipeline"]

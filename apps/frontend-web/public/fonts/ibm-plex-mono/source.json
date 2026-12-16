@@ -1,0 +1,23 @@
+{
+  "package": "@ibm/plex-mono",
+  "version": "2.5.0",
+  "license": "OFL-1.1",
+  "upstream": "https://github.com/IBM/plex",
+  "assets": [
+    {
+      "file": "IBMPlexMono-Regular.woff2",
+      "bytes": 49248,
+      "sha256": "ba204497f16b6d334cee9d1e963a831b73e3a56e1d6300a8489d18df7214b350"
+    },
+    {
+      "file": "IBMPlexMono-Medium.woff2",
+      "bytes": 50400,
+      "sha256": "33faf307fa6031fb4062276d7320a6d632de890cbb347576fd80cfa01077bc25"
+    },
+    {
+      "file": "IBMPlexMono-SemiBold.woff2",
+      "bytes": 50600,
+      "sha256": "6a825b4824c01cbb401e829e5a066a1818411bcb3538b5a5792c5ca9b82343c3"
+    }
+  ]
+}

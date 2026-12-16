@@ -1,0 +1,15 @@
+[Unit]
+Description=Finance Agent XAUUSD market collection only
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/local/finance-agent/app
+EnvironmentFile=%h/local/finance-agent/config/runtime.env
+Environment=no_proxy=127.0.0.1,localhost,::1
+Environment=FINANCE_AGENT_DISABLE_JIN10=true
+Environment=FINANCE_AGENT_MACRO_DAILY_MODEL_AUTHORIZED=0
+ExecStart=%h/local/finance-agent/app/.venv/bin/python scripts/run_market_refresh.py --storage-root %h/local/finance-agent/storage
+TimeoutStartSec=240
+UMask=0077

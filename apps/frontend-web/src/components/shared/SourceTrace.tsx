@@ -1,0 +1,96 @@
+import { readerSource } from "@/lib/readerLabels";
+import { EvidenceRecordActions } from "./EvidenceRecordActions";
+import { ResearchDetails } from "./ResearchDetails";
+import type { SourceRef } from "@/types/common";
+import { compactSourceLabel, resolveSourceRefs } from "@/lib/sourceRefs";
+import { Database, FileText, Bot } from "lucide-react";
+import { FAEmptyState } from "./FAEmptyState";
+import { FAStatusPill } from "./FAStatusPill";
+import { getStatusMeta } from "./statusMeta";
+
+export interface LegacySourceTraceRecord {
+  source_ref?: string | null;
+  ref?: string | null;
+  endpoint?: string | null;
+  artifact_path?: string | null;
+  file?: string | null;
+  path?: string | null;
+  snapshot_id?: string | null;
+  input_snapshot_ids?: string[] | null;
+  trade_date?: string | null;
+  data_date?: string | null;
+  dataDate?: string | null;
+  as_of?: string | null;
+  asOf?: string | null;
+  run_id?: string | null;
+  generated_at?: string | null;
+  updated_at?: string | null;
+  latest_raw_time?: string | null;
+  latest_parsed_time?: string | null;
+  provider?: string | null;
+  source?: string | null;
+  source_url?: string | null;
+  model_version?: string | null;
+  label?: string | null;
+  name?: string | null;
+  status?: string | null;
+}
+
+export interface SourceTraceProps {
+  sources?: LegacySourceTraceRecord[];
+  sourceRefs?: SourceRef[];
+  compact?: boolean;
+  emptyText?: string;
+}
+
+function sourceIcon(source: SourceRef) {
+  const label = compactSourceLabel(source).toLowerCase();
+  if (label.includes("agent") || label.includes("model") || label.includes("llm")) {
+    return <Bot size={12} />;
+  }
+
+  if (label.includes("report")) {
+    return <FileText size={12} />;
+  }
+
+  return <Database size={12} />;
+}
+
+export function SourceTrace({ sources, sourceRefs, compact = false, emptyText = "暂无来源信息" }: SourceTraceProps) {
+  const refs = resolveSourceRefs(sourceRefs, sources);
+
+  if (refs.length === 0) {
+    return <FAEmptyState title={emptyText} description="当前视图没有可展示的来源或溯源记录。" className={compact ? "py-4" : ""} />;
+  }
+
+  return (
+    <ResearchDetails label="查看来源记录"><div className={compact ? "space-y-1" : "space-y-2"}>
+      {refs.map((source, index) => {
+        const label = readerSource(compactSourceLabel(source));
+        const statusMeta = getStatusMeta(source.status, { domain: "source" });
+        return (
+          <article
+            key={`${source.source_ref}-${source.snapshot_id ?? ""}-${source.run_id ?? ""}-${index}`}
+            className={`rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg-card)] ${compact ? "px-2.5 py-2" : "p-3"}`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-[var(--brand)]">{sourceIcon(source)}</span>
+                <div className="min-w-0">
+                  <div className="truncate text-[11px] font-semibold text-[var(--fg-2)]">{label}</div>
+                  <div className="text-[10px] text-[var(--fg-5)]">{source.trade_date ?? source.generated_at ?? "时间不可用"}</div>
+                </div>
+              </div>
+              <FAStatusPill status={source.status} domain="source" dot={false}>
+                {statusMeta.label}
+              </FAStatusPill>
+            </div>
+
+            {!compact ? <div className="mt-3"><EvidenceRecordActions record={source} url={source.source_url} label="此来源的归档记录" /></div> : null}
+
+          </article>
+        );
+      })}
+    </div></ResearchDetails>
+  );
+}

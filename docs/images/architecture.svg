@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="420" viewBox="0 0 1120 420" role="img" aria-labelledby="title desc">
+  <title id="title">Finance Agent · Research architecture</title>
+  <desc id="desc">Optional scheduled jobs and manual commands ingest observations. Raw artifacts and PostgreSQL facts feed versioned research and report views. FastAPI delivers those views to React.</desc>
+  <defs>
+    <style>
+      text {font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif; fill: #e9eff6}
+      .label {font-size: 14px; font-weight: 600; letter-spacing: 1.8px; fill: #ebbc64}
+      .head {font-size: 21px; font-weight: 600}
+      .body {font-size: 16px; fill: #c2d0df}
+      .node {fill: #172839; stroke: #3c5268; stroke-width: 1.5}
+      .arrow {stroke: #edbd64; stroke-width: 2.2; fill: none; marker-end: url(#end)}
+    </style>
+    <marker id="end" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#edbd64"/></marker>
+  </defs>
+  <rect width="1120" height="420" rx="16" fill="#0d1722"/>
+  <text class="label" x="36" y="42">01   INPUTS</text>
+  <text class="label" x="314" y="42">02   PIPELINE</text>
+  <text class="label" x="589" y="42">03   PERSISTENCE</text>
+  <text class="label" x="864" y="42">04   WORKBENCH</text>
+  <g class="node">
+    <rect x="36" y="68" width="222" height="130" rx="10"/>
+    <rect x="36" y="250" width="222" height="130" rx="10"/>
+    <rect x="314" y="68" width="220" height="130" rx="10"/>
+    <rect x="314" y="250" width="220" height="130" rx="10"/>
+    <rect x="589" y="68" width="220" height="130" rx="10"/>
+    <rect x="589" y="250" width="220" height="130" rx="10"/>
+    <rect x="864" y="68" width="220" height="130" rx="10"/>
+    <rect x="864" y="250" width="220" height="130" rx="10"/>
+  </g>
+  <g class="head">
+    <text x="54" y="107">Data sources</text><text x="54" y="289">Job triggers</text>
+    <text x="332" y="107">Ingestion</text><text x="332" y="289">Research</text>
+    <text x="607" y="107">Evidence store</text><text x="607" y="289">Read models</text>
+    <text x="882" y="107">React · Vite</text><text x="882" y="289">FastAPI</text>
+  </g>
+  <g class="body">
+    <text x="54" y="142">Macro releases</text><text x="54" y="167">Markets · CME · News</text>
+    <text x="54" y="324">Manual CLI</text><text x="54" y="349">Optional Dagster jobs</text>
+    <text x="332" y="142">Collect · Parse</text><text x="332" y="167">Validate · Reconcile</text>
+    <text x="332" y="324">Features · Scenarios</text><text x="332" y="349">Optional model review</text>
+    <text x="607" y="142">Raw files · Checksums</text><text x="607" y="167">PostgreSQL facts</text>
+    <text x="607" y="324">Versioned snapshots</text><text x="607" y="349">Reports · Provenance</text>
+    <text x="882" y="142">Charts · Reports</text><text x="882" y="167">Simulated review</text>
+    <text x="882" y="324">Read endpoints</text><text x="882" y="349">Static web assets</text>
+  </g>
+  <path class="arrow" d="M258 133 H308"/><path class="arrow" d="M258 308 H285 V176 H308"/>
+  <path class="arrow" d="M534 133 H583"/><path class="arrow" d="M699 198 V222 H424 V244"/>
+  <path class="arrow" d="M534 315 H583"/><path class="arrow" d="M809 315 H858"/>
+  <path class="arrow" d="M974 250 V204"/>
+</svg>

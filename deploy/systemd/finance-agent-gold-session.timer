@@ -1,0 +1,12 @@
+[Unit]
+Description=Check one daily gold report and refresh 5m charts, 15m plans and hourly direction
+
+[Timer]
+# Poll after the existing XAUUSD collector. A tick without new evidence makes no model call.
+OnCalendar=Mon..Fri *-*-* 10..23:03/5:00 Asia/Shanghai
+OnCalendar=Tue..Sat *-*-* 00..05:03/5:00 Asia/Shanghai
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

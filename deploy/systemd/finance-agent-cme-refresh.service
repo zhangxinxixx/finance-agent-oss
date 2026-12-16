@@ -1,0 +1,21 @@
+[Unit]
+Description=Finance Agent CME bulletin collection and paired settlement analysis
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/local/finance-agent/app
+EnvironmentFile=%h/local/finance-agent/config/runtime.env
+Environment=no_proxy=127.0.0.1,localhost,::1
+Environment=FINANCE_AGENT_DISABLE_JIN10=true
+Environment=FINANCE_AGENT_MACRO_DAILY_MODEL_AUTHORIZED=0
+ExecStart=%h/local/finance-agent/app/.venv/bin/python scripts/run_cme_refresh.py --storage-root %h/local/finance-agent/storage
+SuccessExitStatus=3
+# A current bulletin may be committed while an older FINAL is still pending.
+# The postprocessor requires a committed receipt from the current publication window.
+ExecStopPost=%h/local/finance-agent/app/.venv/bin/python %h/local/finance-agent/app/scripts/run_cme_settlement.py --storage-root %h/local/finance-agent/storage
+ExecStopPost=/usr/bin/systemctl --user start --no-block finance-agent-cme-options-report.service
+ExecStopPost=%h/local/finance-agent/app/.venv/bin/python %h/local/finance-agent/app/scripts/run_cme_settlement.py --structure-only --storage-root %h/local/finance-agent/storage
+TimeoutStartSec=240
+UMask=0077

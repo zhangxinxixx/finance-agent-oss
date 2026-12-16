@@ -1,0 +1,11 @@
+[Unit]
+Description=Finalize outstanding gold daily reports from %i
+After=finance-agent-daily.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/local/finance-agent/releases/gold-daily-close
+EnvironmentFile=%h/local/finance-agent/config/runtime.env
+Environment=no_proxy=127.0.0.1,localhost,::1
+ExecStart=%h/local/finance-agent/app/.venv/bin/python scripts/run_report_window_scan.py --catch-up-gold-close-from %i --storage-root %h/local/finance-agent/storage
+UMask=0077

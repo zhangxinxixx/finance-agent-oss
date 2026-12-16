@@ -1,0 +1,8 @@
+title = "Finance Agent"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exact source IDs, schedule IDs and the literal environment variable name"
+regexTarget = "secret"
+regexes = ['''^(jin10_mcp_market|JIN10_MCP_KEY|canonical_xauusd_5m|jin10_market_observation|jin10_mcp_derived_5m)$''']

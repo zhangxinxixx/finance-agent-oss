@@ -1,0 +1,35 @@
+.gate-matrix { min-width: 0; font-size: var(--type-body-sm); font-variant-numeric: tabular-nums; }
+.gate-grid { position: relative; }
+.gate-row {
+  display: grid;
+  grid-template-columns: var(--gate-label-width) minmax(0, 1fr) var(--gate-readout-width);
+  align-items: center;
+  min-height: 21px;
+}
+.gate-row + .gate-row { margin-top: 1px; }
+.gate-grid .gate-row:nth-child(4), .gate-grid .gate-row:nth-child(8) { margin-top: var(--space-2); }
+.gate-row [role="rowheader"] { color: var(--ink-2); font-weight: 500; }
+.gate-row output, .gate-row > :last-child { text-align: right; }
+.gate-row output { color: var(--ink-1); }
+.gate-strip { display: grid; grid-template-columns: repeat(var(--gate-count),minmax(0,1fr)); }
+.gate-strip .gate-block {
+  height: 20px; min-width: 0; padding: 0; margin: 0 .6px; border: 0; border-radius: 1px;
+  cursor: crosshair; background: var(--bg-card-inner);
+}
+.gate-block[data-tone="positive"] { --block-color: var(--up); }
+.gate-block[data-tone="negative"] { --block-color: var(--down); }
+.gate-block[data-tone="liq"] { --block-color: var(--warn); }
+.gate-block:is([data-tone="positive"],[data-tone="negative"],[data-tone="liq"]) {
+  background: color-mix(in srgb, var(--block-color) var(--gate-intensity), var(--bg-surface));
+}
+.gate-block[data-tone="missing"] {
+  background: repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 5px);
+}
+.gate-block[data-tone="zero"] { background: radial-gradient(circle at center, var(--fg-4) 0 1px, var(--bg-card-inner) 1.4px); }
+.gate-strip .gate-block:hover, .gate-strip .gate-block:focus-visible { outline: 2px solid var(--ink-1); outline-offset: -1px; z-index: 1; }
+.gate-guide { position: absolute; inset: 0 var(--gate-readout-width) 0 var(--gate-label-width); pointer-events: none; }
+.gate-guide i { position: absolute; top: 0; bottom: 0; width: calc(100% / var(--gate-count)); box-shadow: inset 0 0 0 1.5px var(--ink-1); }
+.gate-ticks { color: var(--fg-3); font-size: var(--type-caption); margin-top: var(--space-1); }
+.gate-timeline { position: relative; height: 1.6em; }
+.gate-timeline span { position: absolute; transform: translateX(-50%); }
+.gate-timeline span:first-child { transform: translateX(-30%); }

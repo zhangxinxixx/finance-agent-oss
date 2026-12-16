@@ -1,0 +1,136 @@
+.analysis-chart-frame {
+  min-width: 0;
+  align-self: start;
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--fg-1);
+}
+.analysis-chart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.analysis-chart-header > div { min-width: 0; }
+.analysis-chart-header h2 {
+  margin: 0;
+  font-size: var(--type-section-title);
+  line-height: var(--lh-title, 1.5);
+  font-weight: 600;
+}
+.analysis-chart-caption, .analysis-chart-footer, .analysis-chart-legend {
+  font-size: var(--type-caption);
+  color: var(--fg-4);
+  line-height: var(--lh-body, 1.55);
+}
+.analysis-chart-caption { margin: var(--space-1) 0 0; }
+.analysis-chart-status { flex-shrink: 0; }
+.analysis-chart-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.analysis-chart-content { position: relative; min-width: 0; margin-top: var(--space-5); }
+.analysis-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.analysis-chart-svg text {
+  fill: var(--fg-3);
+  font-family: var(--font-ui);
+  /* Responsive viewBox scaling can shrink source pixels; keep rendered desktop labels >= 12px. */
+  font-size: var(--type-section-title);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.analysis-chart-svg .chart-grid { stroke: var(--border); stroke-width: 1; }
+.analysis-chart-svg .chart-axis { stroke: var(--fg-4); stroke-width: 1; }
+.analysis-chart-svg .chart-value { fill: var(--fg-1); font-weight: 600; }
+.analysis-chart-frame .workbench-analysis-svg--gex {
+  width: 100%;
+  max-width: 370px;
+  margin-inline: auto;
+}
+.analysis-chart-frame .workbench-analysis-svg--gex text {
+  font-size: var(--type-caption);
+}
+.analysis-chart-point { cursor: pointer; outline: none; }
+.analysis-chart-point:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.analysis-chart-tooltip {
+  position: absolute;
+  z-index: 3;
+  inset-inline: var(--space-3);
+  bottom: var(--space-3);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--fg-4);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-inner);
+  color: var(--fg-1);
+  font-size: var(--type-caption);
+  line-height: var(--lh-body, 1.55);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.analysis-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.analysis-chart-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.analysis-chart-legend li > span { width: 8px; height: 8px; border-radius: 2px; }
+.analysis-chart-conclusion {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  font-size: var(--type-body);
+  line-height: var(--lh-body, 1.55);
+}
+.analysis-chart-conclusion p { margin: 0; overflow-wrap: anywhere; }
+.analysis-chart-conclusion .analysis-chart-condition { margin-top: var(--space-1); color: var(--fg-3); }
+.analysis-chart-footer {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.analysis-chart-context {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+}
+.analysis-chart-context div { display: inline-flex; gap: var(--space-1); min-width: 0; }
+.analysis-chart-context dt { flex: 0 0 auto; color: var(--fg-4); white-space: nowrap; }
+.analysis-chart-context dt::after { content: "："; }
+.analysis-chart-context dd { margin: 0; color: var(--fg-3); }
+.analysis-chart-footer a, .analysis-chart-footer button { color: var(--brand-link); }
+.analysis-chart-empty { font-size: var(--type-body); line-height: var(--lh-body, 1.55); color: var(--fg-3); }
+.analysis-chart-empty p { margin: 0; }
+.analysis-chart-empty > div { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-3); }
+.analysis-chart-empty button {
+  color: var(--brand-link);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+}
+.analysis-chart-frame.is-compact { padding: var(--space-6) var(--space-8); }
+.analysis-chart-frame.is-compact .analysis-chart-content { margin-top: var(--space-3); }
+
+.cme-decision-gamma-profile-track i.is-neutral {
+  left: 50%;
+  background: var(--fg-4);
+}
+.cme-decision-gamma-profile-row > b.is-neutral { color: var(--fg-2); }

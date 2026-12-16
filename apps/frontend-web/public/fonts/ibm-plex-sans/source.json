@@ -1,0 +1,28 @@
+{
+  "package": "@ibm/plex-sans",
+  "version": "2.0.0",
+  "license": "OFL-1.1",
+  "upstream": "https://github.com/IBM/plex",
+  "assets": [
+    {
+      "file": "IBMPlexSans-Regular.woff2",
+      "bytes": 65080,
+      "sha256": "78efbe80177406a1b80d5925e706e3366290bf0d5309d7b0bd2d7f0d607f3c4c"
+    },
+    {
+      "file": "IBMPlexSans-Medium.woff2",
+      "bytes": 69148,
+      "sha256": "0497fab52b9c10f9efbec00be509b16d449a1e277098f03af929ef1e7cbddb54"
+    },
+    {
+      "file": "IBMPlexSans-SemiBold.woff2",
+      "bytes": 69388,
+      "sha256": "0fe2655c3c88b0b4c578b0046333fde7fb60d18419b9d07b4a1e115ac893e7f6"
+    },
+    {
+      "file": "IBMPlexSans-Bold.woff2",
+      "bytes": 65012,
+      "sha256": "0ee7512b5d3b040fe7c0b874df0965b357777d3929f627dfea202ff63834d05d"
+    }
+  ]
+}

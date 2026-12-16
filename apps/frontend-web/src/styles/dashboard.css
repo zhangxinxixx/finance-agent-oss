@@ -1,0 +1,150 @@
+@layer components {
+  .dashboard-header-summary-item {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    color: var(--fg-4);
+    font-weight: var(--fw-medium);
+  }
+
+  .dashboard-header-summary-item::before {
+    margin: 0 8px;
+    color: var(--fg-6);
+    content: "·";
+  }
+
+  .dashboard-header-summary-item:first-child::before {
+    content: none;
+  }
+
+  .dashboard-page-shell {
+    --dashboard-text-primary: var(--fa-text-primary);
+    --dashboard-text-body: var(--fa-text-body);
+    --dashboard-text-muted: var(--fa-text-muted);
+    --dashboard-text-label: var(--fa-text-label);
+    --dashboard-text-faint: var(--fa-text-faint);
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    font-family: var(--font-sans);
+    font-size: var(--text-12);
+    background: var(--dashboard-page-bg);
+  }
+
+  .dashboard-page-shell .fa-card {
+    border-color: var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--dashboard-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .dashboard-page-shell .fa-card-header {
+    border-bottom-color: var(--dashboard-rule);
+    background: var(--dashboard-header);
+  }
+
+  .dashboard-panel-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .dashboard-panel-card {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-top: 1px solid var(--border-faint);
+    border-radius: 0;
+    background: transparent;
+    padding: 7px 0;
+  }
+
+  .dashboard-panel-card:first-child {
+    border-top: 0;
+  }
+
+  .dashboard-panel-empty-state {
+    border: 1px solid var(--border-faint);
+    border-radius: var(--radius-sm);
+    background: var(--dashboard-surface-strong);
+    color: var(--dashboard-text-label);
+    font-size: var(--text-10);
+    padding: 8px;
+    text-align: center;
+  }
+}
+
+@layer components {
+  .dashboard-research-brief {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-research-brief header,
+  .dashboard-research-brief section {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+  }
+  .dashboard-research-notice { color: var(--warn); }
+  .dashboard-research-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .dashboard-research-facts > div {
+    min-width: 0;
+    border-top: 1px solid var(--dashboard-rule);
+    padding-top: 8px;
+  }
+  .dashboard-research-facts dd { margin: 4px 0 0; }
+  .dashboard-research-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    border-top: 1px solid var(--dashboard-rule);
+    padding-top: 12px;
+    color: var(--brand);
+  }
+  .dashboard-research-brief .report-reading-full { max-width: 100%; min-width: 0; }
+  @media (max-width: 720px) {
+    .dashboard-research-facts { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@layer components {
+  .research-trade-plan {
+    display: grid;
+    min-width: 0;
+    max-width: 100%;
+    gap: 12px;
+    padding: 14px;
+    margin-bottom: 16px;
+    overflow-wrap: anywhere;
+  }
+  .research-trade-plan-embedded { padding: 0; margin-bottom: 0; }
+  .research-trade-plan header, .research-trade-plan section { display: grid; gap: 8px; min-width: 0; }
+  .research-trade-plan p, .research-trade-plan h2, .research-trade-plan h3, .research-trade-plan h4 { margin: 0; }
+  .research-trade-plan p, .research-trade-plan dd, .research-trade-plan li { white-space: pre-wrap; }
+  .research-trade-plan-status, .research-trade-plan-action { color: var(--warn); }
+  .research-trade-plan-levels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .research-trade-plan-attention { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  .research-trade-plan-paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .research-trade-plan-path { min-width: 0; padding-top: 8px; border-top: 1px solid var(--border); }
+  .research-trade-plan dl { margin: 0; display: grid; gap: 8px; }
+  .research-trade-plan dd { margin: 4px 0 0; min-width: 0; }
+  .research-trade-plan-position { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .research-trade-plan-position > div { min-width: 0; }
+  @media (max-width: 720px) {
+    .research-trade-plan-paths, .research-trade-plan-position { grid-template-columns: minmax(0, 1fr); }
+  }
+}

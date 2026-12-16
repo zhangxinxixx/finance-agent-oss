@@ -1,0 +1,116 @@
+// Offline acceptance of the wired React port. This does not claim pixel parity.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { loader, React, renderToStaticMarkup, hookRunner } from './strategy-test-harness.mjs';
+const mocks = { 'react-router-dom': { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) }, '@/adapters/apiClient': { fetchJson() { throw new Error('network forbidden'); } } };
+const load = loader(mocks);
+const { normalizeGoldWorkspace } = load('@/adapters/goldWorkspace');
+const { WorkbenchTopicGrid } = load('@/components/gold-workspace/WorkbenchTopicGrid');
+const { HomeRates, HomePolicy, HomeOptions, HomeFlows, HomeEvents, policySnapshots, expiryKey } = load('@/components/home-workbench/HomeEvidenceCharts');
+const { WorkbenchFocus } = load('@/components/gold-workspace/ResearchWorkbenchPanels');
+const raw = { schema_version: 'gold_workspace.v1', generated_at: '2026-09-18T12:00:00Z', status: 'partial',
+  price: { key: 'XAUUSD', value: 0, unit: 'USD/oz', status: 'stale' },
+  factors: [{ key: 'US02Y', value: -0.12, unit: '%', status: 'recent', source: 'FRED', observed_at: '2026-09-17T12:00:00Z' },
+    { key: 'US05Y', value: 0.32, unit: '%', status: 'recent', source: 'FRED', observed_at: '2026-09-18T12:00:00Z' }], research: { status: 'unavailable', topics: [] } };
+const workspace = normalizeGoldWorkspace(raw);
+const source = (data = null, error = null) => ({ data, error, isLoading: false });
+const retry = () => {};
+const empty = { loading: false, fetchedAt: null, history: source(), fedwatch: { ...source(), history: source() }, cme: source(), calendar: source(), refetch: retry };
+const render = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
+const { WorkbenchIntegratedJudgment } = load('@/components/gold-workspace/WorkbenchIntegratedJudgment');
+const failedWorkspace = normalizeGoldWorkspace({ ...raw, research: { ...raw.research,
+  latest_status: 'unavailable', latest_reason: 'research_generation_failed', latest_run_id: 'actual-failed-run',
+  latest_reason_detail: 'DWD_CME_COLLECTION_NOT_LOADED', latest_attempted_at: '2026-11-06T15:45:09Z' } });
+const failedHtml = render(WorkbenchIntegratedJudgment, { data: failedWorkspace, reviewOnly: false, embedded: true });
+assert.doesNotMatch(failedHtml, /最新分析失败|DWD_CME_COLLECTION_NOT_LOADED|actual-failed-run|失败详情/);
+assert.match(failedHtml, /暂无可用综合研判/);
+assert.doesNotMatch(failedHtml, /查看上次分析/, 'no historical entry without a readable report');
+const html = render(WorkbenchTopicGrid, { data: workspace, reviewOnly: false, evidence: empty });
+assert.equal((html.match(/data-topic=/g) ?? []).length, 1);
+for (const tab of ['利率', '政策', '流动性', '资金', '期权', '事件']) assert.ok(html.includes('>' + tab + '</button>'));
+assert.match(html, /data-topic="rates-dollar"/);
+const { activeCommentary, HomeDailyBrief, HomePriceMap } = load('@/components/home-workbench/HomeDailyBrief');
+const brief = { report_id: 'commentary:sample', as_of: '2026-09-18T03:59:00Z', attribution: 'Synthetic research', headline: 'Synthetic headline', driver: 'Driver A', macro: 'Context B', strategy: 'Condition C', price_map: null };
+const commentaryWorkspace = { ...workspace, market_commentary: brief };
+assert.equal(activeCommentary(commentaryWorkspace, Date.parse('2026-09-18T04:00:00Z')), brief);
+assert.equal(activeCommentary(commentaryWorkspace, Date.parse('2026-09-18T03:58:00Z')), null);
+assert.equal(activeCommentary(commentaryWorkspace, Date.parse('2026-09-18T16:00:00Z')), null, 'previous Beijing day expires');
+assert.equal(activeCommentary({ ...commentaryWorkspace, research: { ...workspace.research, status: 'current', latest_status: 'available', as_of: '2026-09-18T04:10:00Z' } }, Date.parse('2026-09-18T04:11:00Z')), null);
+const briefHtml = render(HomeDailyBrief, { brief });
+for (const line of ['Driver A', 'Context B', 'Condition C', 'Synthetic research']) assert.ok(briefHtml.includes(line));
+const map = { source: 'Synthetic source', observed_at: brief.as_of, comparison: 'two noon bids', bid: 100, ask: 101, zones: [{ label: 'test point', low: 100, high: 100 }] };
+assert.match(render(WorkbenchTopicGrid, { data: workspace, reviewOnly: false, evidence: empty, priceMap: map }), /data-topic="levels"/);
+assert.doesNotMatch(render(HomePriceMap, { map }), /NaN|Infinity/);
+assert.doesNotMatch(html, /workbench-macro-facets|analysis-chart-frame|iframe|data-chart=/);
+for (const badHref of ['/market-monitor/macro', '/market-monitor/funds']) assert.ok(!html.includes(badHref));
+const common = { workspace, source: source(), retry, loading: false, error: null };
+let rates = render(HomeRates, common);
+assert.match(rates, /-0\.12/); assert.doesNotMatch(rates, /<polyline/);
+assert.match(rates, /缺少已存利差/);
+rates = render(HomeRates, { ...common, workspace: normalizeGoldWorkspace({ ...raw, factors: raw.factors.map(f => ({ ...f, observed_at: '2026-09-18T12:00:00Z' })) }) });
+assert.match(rates, /<polyline/);
+rates = render(HomeRates, { ...common, workspace: normalizeGoldWorkspace({ ...raw, factors: raw.factors.map(f => ({ ...f, observed_at: '2026-02-30T12:00:00Z' })) }) });
+assert.doesNotMatch(rates, /<polyline/); assert.match(rates, /时间待核验/);
+const rateHistory = { series_sources: Object.fromEntries(['US03M','US02Y','US05Y','US10Y','US30Y'].map(key => [key, { source: 'FRED', symbol: key, unit: '%' }])),
+  series: [{ date: '2026-09-17', US03M: null, US02Y: .12, US05Y: .22, US10Y: .42, US30Y: .62 },
+    { date: '2026-09-18', US03M: null, US02Y: .14, US05Y: null, US10Y: .44, US30Y: .64 }] };
+rates = render(HomeRates, { ...common, workspace: null, source: source(rateHistory) });
+assert.match(rates, /home-curve-prior/); assert.match(rates, /2026-09-17/); assert.match(rates, /2026-09-18/);
+assert.equal((rates.match(/<polyline/g) ?? []).length, 2, 'the missing 5Y breaks the current curve, prior remains continuous');
+const rejectedHistory = render(HomeRates, { ...common, workspace: null, source: source({ ...rateHistory, series_sources: {} }) });
+assert.doesNotMatch(rejectedHistory, /<svg/);
+const meeting = { meeting_date: '2026-10-15', prob_below_current_target: .1, prob_at_current_target: .6, prob_above_current_target: .3 };
+const snapshot = (as_of, values = meeting) => ({ snapshot_id: as_of, as_of, status: 'available', meetings: [values], current_target_range: { lower: 2, upper: 2.25 } });
+const latest = { ...snapshot('2026-09-18T12:00:00Z'), next_meeting: meeting, source_health: { status: 'fresh' } };
+const policy = { ...source(latest), history: source([snapshot('2026-09-17T12:00:00Z'), snapshot('2026-09-11T12:00:00Z'), snapshot('2026-08-19T12:00:00Z')]) };
+assert.ok(policySnapshots(policy).every(s => s.ready));
+let policyHtml = render(HomePolicy, { source: policy, retry });
+assert.match(policyHtml, /四时点政策概率堆叠条/);
+assert.equal((policyHtml.match(/>30%<\/text>/g) ?? []).length, 4, 'one visible above-range label per snapshot');
+for (const text of ['当前','前一日','前一周','前一月']) assert.ok(policyHtml.includes(text));
+const missingHistory = policySnapshots({ ...policy, history: source([snapshot('2026-09-19T12:00:00Z'), snapshot('2026-09-17T12:00:00Z', { ...meeting, meeting_date: '2026-11-05' })]) });
+assert.equal(missingHistory.filter(s => s.ready).length, 1, 'future and other-meeting snapshots never fill comparison points');
+const badProb = { ...latest, meetings: [{ ...meeting, prob_at_current_target: 1 }] };
+assert.equal(policySnapshots({ ...policy, data: badProb })[0].ready, false);
+const partialProb = { ...latest, meetings: [{ ...meeting, prob_at_current_target: .5 }] };
+policyHtml = render(HomePolicy, { source: { ...policy, data: partialProb, history: source() }, retry });
+assert.match(policyHtml, /合计 90\.0%/); assert.match(policyHtml, /有缺口/);
+assert.ok(expiryKey('JAN26') < expiryKey('DEC26'));
+assert.ok(expiryKey('DEC26') < expiryKey('JAN27'));
+const cme = { status: 'partial', meta: { current_trade_date: '2026-09-18' }, data_quality: { cme_status: 'PRELIM' }, price_context: { report_p0: 2000, basis_status: 'unvalidated' }, oi_by_expiry: [{ expiry: '2026-10' }, { expiry: '2026-11' }],
+  nearby_large_oi_levels: [], large_oi_levels: [{ expiry: '2026-10', strike: 2010, call_oi: 12, put_oi: 32, total_oi: 44 },
+    { expiry: '2026-10', strike: 2020, call_oi: null, put_oi: null, total_oi: 9999 }, { expiry: '2026-11', strike: 2030, call_oi: 91, put_oi: null, total_oi: 91 }, { expiry: '2026-10', strike: 6000, call_oi: 400, put_oi: 200, total_oi: 600 }] };
+let options = render(HomeOptions, { source: source(cme), retry });
+const chart = options.match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? '';
+assert.match(chart, /左 Put 右 Call/); assert.match(chart, /Put 32 手/); assert.match(chart, /Call 12 手/);
+assert.doesNotMatch(chart, /9999|6,000|2030/);
+const sevenRows = Array.from({ length: 7 }, (_, i) => ({ expiry: '2026-10', strike: 1980 + i * 10, call_oi: 10, put_oi: 20 }));
+const sevenChart = render(HomeOptions, { source: source({ ...cme, large_oi_levels: sevenRows }), retry });
+assert.equal((sevenChart.match(/class="home-oi-call"/g) ?? []).length, 7, 'all seven nearby strikes remain visible');
+options = render(HomeOptions, { source: source({ ...cme, price_context: { ...cme.price_context, report_p0: null } }), retry });
+assert.doesNotMatch(options, /<svg/); assert.match(options, /GC 价格基准暂缺/);
+options = render(HomeOptions, { source: source({ ...cme, status: 'unavailable' }), retry });
+assert.doesNotMatch(options, /<svg/);
+const walk = node => !node || typeof node !== 'object' ? [] : [node, ...React.Children.toArray(node.props?.children).flatMap(walk)];
+const runner = hookRunner('@/components/home-workbench/HomeEvidenceCharts', 'HomeOptions', mocks);
+let tree = runner.render({ source: source(cme), retry });
+walk(tree).find(n => n.type === 'select').props.onChange({ target: { value: '2026-11' } });
+tree = runner.flush();
+const changedSvg = renderToStaticMarkup(tree).match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? '';
+assert.match(changedSvg, /Call 91 手/); assert.doesNotMatch(changedSvg, /Put 32 手/); runner.unmount();
+const flows = render(HomeFlows, { workspace: null, history: source({ series_sources: { GLD_HOLDINGS: { source: 'spdr_gld', symbol: 'GLD_gold_holdings_tonnes', unit: 'tonnes' } }, series: [{ date: '2026-09-18', GLD_HOLDINGS: 901.23 }] }), loading: true, error: null, retry });
+assert.match(flows, /901\.23/); assert.match(flows, /SPDR 披露/);
+const events = render(HomeEvents, { workspace: null, source: source({ events: [{ title: 'synthetic-upcoming', event_date: '2026-09-20', pub_time: null, release_state: 'upcoming', actual: 'must-not-be-shown', consensus: '1', previous: '2' }] }), retry });
+assert.doesNotMatch(events.split('<details')[0], /must-not-be-shown/); assert.match(events, /待发布/);
+const timestampEvent = render(HomeEvents, { workspace: null, source: source({ generated_at: '2026-09-18T12:00:00Z', events: [{ title: 'timestamp-only', event_date: null, pub_time: '2026-09-18T13:00:00Z', release_state: 'upcoming', actual: null, consensus: '3', previous: null }] }), retry });
+assert.match(timestampEvent, /timestamp-only/);
+const factor = { id: 'real', group: 'rates', label: 'synthetic-focus', impact_label: 'unknown', facts: [], counterevidence: ['stored-counter'], next_verification: 'stored-next' };
+const read = { data: { status: 'partial', factors: [factor], focus_factor_ids: ['real'], sections: { summary: { gap: 'stored-gap', counterevidence: 'stored-counter', next_verification: 'stored-next' }, counterevidence: [], reassessment_paths: [] }, reason_codes: [] }, loading: false, closed: false, error: null, refetch: retry };
+const focus = render(WorkbenchFocus, { read, workspace: null, selection: { mode: 'observation' }, embedded: true });
+assert.match(focus, /home-daily-table/); assert.match(focus, /stored-gap/); assert.match(focus, /stored-counter/); assert.match(focus, /stored-next/);
+const closed = render(WorkbenchFocus, { read: { ...read, closed: true }, workspace: null, selection: { mode: 'observation' }, embedded: true });
+assert.doesNotMatch(closed, /stored-counter|stored-next|synthetic-focus/); assert.match(closed, /版本对不上/);
+const panel = fs.readFileSync(new URL('../src/components/gold-workspace/GoldWorkspacePanel.tsx', import.meta.url), 'utf8');
+assert.match(panel, /workbench-home v322-home/); assert.match(panel, /styles\/v322-home\.css/); assert.match(panel, /<WorkbenchTopicGrid/); assert.match(panel, /<WorkbenchFocus[^>]*compact/);
+assert.doesNotMatch(panel, /iframe|__preview__|artifacts\/.*html/);
+console.log('Homepage port PASS: one visual with six evidence views, two-date curves with gaps, four same-meeting snapshots, raw spreads, isolated CME months/anchors, official holdings, pending events and closed research identities. Visual acceptance remains Core-owned.');

@@ -1,0 +1,113 @@
+.gate-desk {
+  --gate-label-width: 116px;
+  --gate-readout-width: 112px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink-2);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+.gate-desk-header, .gate-chart-tools, .gate-lines, .gate-legend, .gate-time-slice, .gate-current-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+.gate-desk-header { color: var(--fg-3); font-size: var(--type-body-sm); }
+.gate-desk-header h2 { font-size: var(--type-page-title); color: var(--ink-1); margin: 0; font-weight: 650; }
+.gate-desk-header strong { color: var(--ink-2); }
+.gate-desk-header > button { margin-inline-start: auto; }
+.gate-desk p { margin: var(--space-3) 0; overflow-wrap: anywhere; }
+.gate-desk > [role="alert"] { color: var(--warn); }
+.gate-flow-totals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-block: 1px solid var(--border);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4) 0;
+  color: var(--fg-3);
+  font-size: var(--type-body-sm);
+}
+.gate-flow-totals > div + div { border-left: 1px solid var(--border); padding-inline-start: var(--space-6); }
+.gate-flow-totals dd { margin: 0; }
+.gate-flow-totals dd:first-of-type { font-size: var(--type-kpi); font-weight: 620; color: var(--ink-1); line-height: 1.34; }
+.gate-chart-tools { justify-content: space-between; padding-block: var(--space-3); }
+.gate-lines { gap: var(--space-6); }
+.gate-lines button { color: var(--fg-3); font: inherit; padding: var(--space-2) 0; background: transparent; border-bottom: 2px solid transparent; cursor: pointer; }
+.gate-lines button[aria-pressed="true"] { color: var(--ink-1); border-bottom-color: var(--chart-gold); font-weight: 650; }
+.gate-current-clock { color: var(--ink-1); font-size: var(--type-body); font-weight: 600; }
+.gate-chart-tools [aria-label="显示范围"] { padding: var(--space-1); box-shadow: none; }
+.gate-chart-tools [aria-label="显示范围"] button { min-height: 30px; padding: var(--space-1) var(--space-4); font-size: var(--type-body-sm); }
+.gate-trend { display: grid; grid-template-columns: var(--gate-label-width) minmax(0, 1fr) var(--gate-readout-width); margin-bottom: var(--space-2); }
+.gate-trend svg { width: 100%; height: 150px; cursor: crosshair; }
+.gate-axis, .gate-trend-current { display: flex; flex-direction: column; color: var(--fg-3); font-size: var(--type-body-sm); }
+.gate-axis span:nth-child(2) { margin-top: 54px; }
+.gate-axis span:last-child { margin-top: 17px; }
+.gate-trend-current { text-align: end; gap: var(--space-1); }
+.gate-trend-current strong { color: var(--ink-1); font-size: var(--type-body); }
+.gate-trend-current strong:last-child { margin-top: auto; margin-bottom: 18px; }
+.gate-legend { color: var(--fg-3); font-size: var(--type-body-sm); padding-top: var(--space-3); }
+.gate-legend-label { color: var(--ink-2); font-weight: 600; }
+.gate-legend i { display: inline-block; width: 10px; height: 10px; margin-right: var(--space-2); border-radius: 2px; }
+.gate-pos { background: var(--up); }
+.gate-neg { background: var(--down); }
+.gate-liq { background: var(--warn); }
+.gate-time-slice {
+  justify-content: space-between;
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  background: var(--bg-card-inner);
+  border-block: 1px solid var(--border);
+  font-size: var(--type-body-sm);
+}
+.gate-time-slice b { color: var(--ink-1); font-weight: 600; }
+.gate-desk .orderflow-disclosure { color: var(--fg-3); font-size: var(--type-body-sm); }
+.gold-orderflow #market-orderflow + .cg-positioning { margin-top: var(--space-5); }
+@media (max-width: 1100px) {
+  .gate-flow-totals { grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); row-gap: var(--space-4); }
+  .gate-flow-totals > div + div { padding-inline-start: var(--space-3); }
+}
+
+.gate-view-switch {
+  display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;
+  margin-top: var(--space-3); font-size: var(--type-body-sm); color: var(--fg-3);
+}
+.gate-view-switch button {
+  font-size: var(--type-body); color: var(--fg-3); padding: var(--space-2) var(--space-4);
+  cursor: pointer; font-weight: 600; border: 1px solid transparent; border-radius: var(--radius-sm);
+}
+.gate-view-switch button[aria-pressed="true"] { color: var(--brand-link); background: var(--gold-soft); border-color: var(--gold-border); }
+@media (min-width: 1101px) {
+  .gate-view[data-view="heat"] { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--space-8); }
+  .gate-view[data-view="heat"] .gate-view-switch { margin: 0; }
+  .gate-view[data-view="heat"] > :not(.gate-view-switch, .gate-chart-tools) { grid-column: 1 / -1; }
+  .gate-chart-tools { min-width: 0; }
+}
+@media (max-height: 840px) {
+  .gate-trend svg { height: 118px; }
+  .gate-axis span:nth-child(2) { margin-top: 38px; }
+  .gate-axis span:last-child { margin-top: 8px; }
+  .gate-trend-current strong:last-child { margin-bottom: 12px; }
+}
+.gate-print table { width: 100%; min-width: 1060px; table-layout: fixed; border-spacing: 2px; border-collapse: separate; text-align: center; }
+.gate-print :is(td, th) { padding: 0; font-size: var(--type-body-sm); font-variant-numeric: tabular-nums; }
+.gate-print th { font-weight: 600; }
+.gate-print :is(thead,tfoot) { line-height: 2.1; }
+.gate-print tr > :first-child { width: 85px; text-align: start; }
+.gate-print tr > :last-child { width: 92px; text-align: end; }
+.gate-print td button {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch;
+  height: 26px; width: 100%; background: var(--bg-card-inner); padding: 0;
+  color: var(--ink-1); font-size: var(--type-caption); line-height: 26px; cursor: crosshair;
+}
+.gate-print td button[data-current="true"] { outline: 2px solid var(--brand-link); outline-offset: -2px; }
+.gate-print td button span { white-space: nowrap; }
+.gate-print tr:has(button[data-current="true"]) th { color: var(--brand-link); }
+.gate-band-total { position: relative; }
+.gate-band-total i { position: absolute; inset: 2px 0 2px auto; background: var(--chart-gold); opacity: .25; }
+.gate-band-total span { position: relative; padding-inline: var(--space-2); }

@@ -1,0 +1,14 @@
+.gold-impact-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Opaque card surfaces keep directional text readable on cards and selected rows in either theme. */
+.gold-impact-badge.gold-impact-badge--up { background-color: var(--bg-card); color: var(--up); }
+.gold-impact-badge.gold-impact-badge--down { background-color: var(--bg-card); color: var(--down); }
+.research-impact-summary { display: grid; gap: var(--space-3, 12px); min-width: 0; }
+.research-impact-conclusion { min-width: 0; border-top: 1px solid var(--border); padding-block: var(--space-3, 12px); }
+.research-impact-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); }
+.research-impact-summary p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--lh-body); margin-block: var(--space-2, 8px); }
+.research-context-meta { min-width: 0; }
+.research-context-meta dl { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px) var(--space-5, 20px); margin: 0; }
+.research-context-meta dl div { min-width: 0; }
+.research-context-meta dt { color: var(--fa-text-label); font-size: var(--type-label); white-space: nowrap; }
+.research-context-meta dd { margin: var(--space-1, 4px) 0 0; color: var(--fa-text-body); font-size: var(--type-body-sm); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.research-context-meta .fa-faint-text { margin-block: var(--space-1, 4px) 0; }

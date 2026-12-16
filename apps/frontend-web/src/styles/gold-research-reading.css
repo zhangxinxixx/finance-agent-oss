@@ -1,0 +1,230 @@
+/* Port of the approved #analysis template: chart-page-top, filters,
+   research-judgment, summary-band and v30-view-tabs. AppShell owns the frame. */
+.gold-research-page { display: block; height: auto; max-width: 1600px; margin-inline: auto; width: 100%; min-width: 0; overflow: visible; align-content: start; font-size: 14px; line-height: 1.58; }
+body:not([data-layout="standard"]) .gold-research-page { max-width: none; }
+.gold-research-page .gold-workspace-header { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px 18px; margin-bottom: 16px; }
+.gold-research-page .research-title-line { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-width: 0; }
+.gold-research-page .fa-page-title { font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; }
+.gold-research-page .research-title-meta { font-size: 12px; line-height: 18px; color: var(--fg-meta); }
+.gold-research-page .research-page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.gold-research-page :where(.gold-primary-button,.gold-secondary-button) { min-height: 36px; padding: 7px 12px; font-size: 12px; line-height: 20px; font-weight: 400; border-radius: 6px; box-shadow: none; }
+.gold-research-page .gold-primary-button { background: var(--gold-cta-bg); border: 1px solid var(--gold-cta-bg); color: var(--gold-cta-ink); font-weight: 600; }
+.gold-research-page .gold-primary-button:hover:not(:disabled) { background: var(--gold-cta-hover); border-color: var(--gold-cta-hover); }
+.gold-research-page .gold-secondary-button { background: var(--bg-surface); border: 1px solid var(--border-strong); color: var(--ink-1); }
+.gold-research-page .research-period-switch, .gold-research-page .research-scenario-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 0; font-size: 12px; line-height: 18px; color: var(--fg-meta); }
+.gold-research-page .research-period-switch { padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card-inner); }
+.gold-research-page .research-period-switch button, .gold-research-page .research-scenario-switch button { padding: 4px 10px; min-height: 26px; border: 1px solid transparent; background: var(--bg-card-inner); color: var(--fg-meta); border-radius: 4px; font-size: 12px; line-height: 18px; }
+.gold-research-page :where(.research-period-switch,.research-scenario-switch) button[aria-pressed="true"] { color: var(--fg-1); background: var(--bg-card); box-shadow: 0 1px 3px color-mix(in srgb,var(--bg-app) 30%,transparent); }
+.gold-research-page button:disabled { cursor: not-allowed; }
+.gold-research-page :where(.research-period-switch,.research-scenario-switch) button[aria-pressed="true"]:disabled { opacity: 1; }
+.gold-research-page .research-scenario-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-bottom: 16px; }
+.gold-research-page .research-scenario-switch { gap: 0; }
+.gold-research-page .research-scenario-switch > span { margin-right: 12px; }
+.gold-research-page .research-horizon-options, .gold-research-page .research-scenario-options { display: flex; align-items: center; flex-wrap: wrap; }
+.gold-research-page .research-scenario-options { padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card-inner); }
+.gold-research-page .research-view-options { position: relative; margin-left: 12px; }
+.gold-research-page .research-view-options > summary { cursor: pointer; list-style: none; }
+.gold-research-page .research-view-options > label { position: absolute; top: calc(100% + 8px); left: 0; z-index: 10; width: 250px; max-width: calc(100vw - 60px); padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); }
+.gold-research-page .research-scenario-switch select { max-width: 230px; }
+.gold-research-page .research-judgment-hero { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 22px; background: var(--bg-surface); box-shadow: none; }
+.gold-research-page .research-judgment-body { min-width: 0; }
+.gold-research-page .research-judgment-kicker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; line-height: 18px; }
+.gold-research-page .research-judgment-state, .gold-research-page .research-judgment-qualification strong { display: inline-flex; padding: 2px 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; line-height: 18px; font-weight: 400; color: var(--fg-2); }
+.gold-research-page .research-judgment-hero h2 { font-size: 20px; line-height: 1.55; margin: 0; font-weight: 600; }
+.gold-research-page .research-judgment-body > p { margin: 8px 0 0; max-width: 1120px; color: var(--fg-2); font-size: 13px; line-height: 1.65; }
+.gold-research-page .research-judgment-qualification { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; max-width: 230px; font-size: 12px; }
+.gold-research-page .research-judgment-qualification > span { color: var(--fg-meta); font-size: 11px; line-height: 1.55; text-align: right; }
+.gold-research-page .research-decision-band { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 16px 0; border-block: 1px solid var(--border); margin: 14px 0 10px; }
+.gold-research-page .research-decision-band section { display: flex; flex-direction: column; gap: 6px; padding: 0 20px; border-right: 1px solid var(--border); min-width: 0; }
+.gold-research-page .research-decision-band section:first-child { padding-left: 0; }
+.gold-research-page .research-decision-band section:last-child { border: 0; }
+.gold-research-page .research-decision-band .fa-label { font-size: 12px; line-height: 18px; color: var(--fg-meta); }
+.gold-research-page .research-decision-band p { margin: 0; color: var(--fg-2); font-size: 12px; line-height: 1.65; }
+.gold-research-page .research-decision-band button { align-self: flex-start; margin-top: auto; border: 0; background: none; padding: 3px 0 0; color: var(--brand-link); font: inherit; font-size: 11px; line-height: 1.58; cursor: pointer; text-align: left; }
+.gold-research-page .gold-reading-tabs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 5px; margin: 14px 0; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); background: var(--bg-card); box-shadow: var(--shadow-card);
+}
+.gold-research-page .gold-reading-tabs button {
+  min-height: 34px; padding: 4px 13px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--ink-2); white-space: nowrap; font-size: 13px; font-weight: 500;
+}
+.gold-research-page .gold-reading-tabs button:hover { background: var(--bg-subtle); }
+.gold-research-page .gold-reading-tabs button[aria-selected="true"] { color: var(--ink-1); font-weight: 650; border-color: var(--gold-border); background: var(--gold-soft); }
+.gold-research-page .research-reading-note { position: relative; font-size: 12px; }
+.gold-research-page .research-reading-note > summary { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer; list-style: none; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
+.gold-research-page .research-reading-note > summary::after { content: "▾"; font-size: 10px; color: var(--ink-muted); }
+.gold-research-page .research-reading-note > summary:hover { border-color: var(--border-strong); color: var(--ink-1); }
+.gold-research-page .research-reading-note > summary::-webkit-details-marker { display: none; }
+.gold-research-page .research-reading-note[open] > summary { border-color: var(--gold-border); background: var(--gold-soft); color: var(--ink-1); }
+.gold-research-page .research-reading-popover { position: absolute; left: 0; top: calc(100% + 8px); z-index: 60; width: 330px; max-width: calc(100vw - 80px); max-height: 65vh; overflow: auto; padding: 16px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-float); color: var(--fg-2); line-height: 1.7; overflow-wrap: anywhere; }
+.gold-research-page .research-reading-popover p + p { margin-top: 10px; }
+.gold-research-page .research-version-control { gap: 8px; margin: 12px 0; }
+.gold-research-page .research-version-control :where(label,select) { display: block; width: 100%; max-width: 100%; }
+.gold-research-page .research-return { margin-top: 16px; font-size: 12px; }
+.gold-research-page .research-return .gold-text-button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--ink-2); font-size: 12px; font-weight: 500; text-decoration: none; transition: border-color 140ms ease, color 140ms ease, background 140ms ease; }
+.gold-research-page .research-return .gold-text-button:hover { border-color: var(--border-strong); color: var(--ink-1); background: var(--bg-subtle); }
+.gold-research-page .research-fulltext-dialog { width: min(1000px,calc(100vw - 48px)); padding: 28px 32px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-float); }
+.gold-research-page .research-fulltext-dialog > header { padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.gold-research-page .research-fulltext-dialog > .research-fulltext-article { max-width: 880px; margin: 24px auto; font-size: 14px; line-height: 1.85; }
+.gold-research-page .research-fulltext-article h1 { font-size: 24px; line-height: 34px; max-width: 800px; margin-bottom: 10px; }
+.gold-research-page .research-fulltext-article h2 { font-size: 16px; line-height: 24px; margin: 28px 0 10px; }
+.gold-research-page .research-fulltext-article p { color: var(--fg-2); line-height: 1.85; }
+.gold-research-page .research-fulltext-article ul { color: var(--fg-2); padding-left: 20px; }
+.gold-research-page .research-fulltext-article li { margin: 8px 0; }
+@media(max-width:1100px) { .gold-research-page .gold-workspace-header { grid-template-columns: 1fr; } .gold-research-page .research-page-actions { justify-content: flex-start; } }
+@media(max-width:800px) { .gold-research-page .research-decision-band { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; } .gold-research-page .research-decision-band section { padding: 0 12px; } .gold-research-page .research-decision-band section:nth-child(2) { border-right: 0; } .gold-research-page .research-judgment-hero { grid-template-columns: 1fr; gap: 12px; } .gold-research-page .research-judgment-qualification { align-items: flex-start; } }
+@media(max-width:560px) { .gold-research-page .research-decision-band { grid-template-columns: 1fr; } .gold-research-page .research-decision-band section { border: 0; padding: 0; } }
+.gold-research-page [id^="gold-"] { scroll-margin-top: 88px; }
+.gold-research-page .gold-reading-tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.gold-research-page .gold-reading-status { color: var(--fa-text-muted); font-size: var(--type-label); border-left: 2px solid var(--warn); padding-left: 10px; }
+.gold-research-page [role="tabpanel"] { display: grid; gap: 20px; }
+.gold-research-page [role="tabpanel"][hidden] { display: none; }
+.gold-research-page .gold-reading-judgment { display: grid; gap: 16px; padding: 24px; }
+.gold-research-page .gold-reading-lead { max-width: 88ch; line-height: 1.85; }
+.gold-research-page .gold-reading-lead .report-reading-full { font-weight: 500; }
+.gold-research-page .gold-reading-change { display: grid; gap: 8px; max-width: 88ch; }
+.gold-research-page .gold-reading-takeaways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 24px; border-top: 1px solid var(--border); padding-top: 16px; margin: 0; }
+.gold-research-page dt { color: var(--fa-text-muted); font-size: var(--type-label); }
+.gold-research-page dd { margin: 4px 0 0; font-size: var(--type-body); line-height: 1.7; overflow-wrap: anywhere; }
+.gold-research-page .gold-reading-conditions { display: grid; gap: 16px; }
+.gold-research-page .gold-reading-scenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+.gold-research-page .gold-reading-scenarios article { display: grid; align-content: start; gap: 12px; }
+.gold-research-page .gold-reading-scenarios dl { display: grid; gap: 12px; margin: 0; }
+.gold-research-page .gold-reading-invalidation { border-top: 1px solid var(--border); padding-top: 12px; }
+.gold-research-page .gold-reading-invalidation dt { color: var(--warn); font-weight: 600; }
+.gold-research-page .gold-reading-horizons { padding: 20px 24px; }
+.gold-research-page .gold-reading-horizon-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; padding: 20px 0; border-top: 1px solid var(--border); }
+.gold-research-page .gold-reading-horizon-label h3 { color: var(--fg-1); font-size: var(--type-section-title); }
+.gold-research-page .gold-reading-horizon-scale { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 10px; font-size: var(--type-label); }
+.gold-research-page .gold-reading-horizon-scale span { color: var(--fg-3); padding-bottom: 8px; border-bottom: 2px solid var(--info); }
+.gold-research-page .gold-reading-horizon-scale span:last-child { border-bottom-color: var(--brand); }
+.gold-research-page .gold-reading-horizon-row:last-child { padding-bottom: 0; }
+.gold-research-page .gold-reading-horizon-label { display: grid; align-content: start; gap: 4px; }
+.gold-research-page .gold-reading-horizon-judgment { max-width: 88ch; line-height: 1.8; }
+.gold-research-page .gold-reading-empty { display: grid; gap: 8px; padding: 24px 0; }
+.gold-research-page .gold-reading-evidence { display: grid; gap: 16px; }
+.gold-research-page .gold-reading-table-scroll { overflow-x: auto; }
+.gold-research-page .gold-reading-evidence-table { border-collapse: collapse; width: 100%; min-width: 740px; font-size: var(--type-body); text-align: left; }
+.gold-research-page .gold-reading-evidence-table th, .gold-research-page .gold-reading-evidence-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.gold-research-page .gold-reading-evidence-table thead th { color: var(--fa-text-muted); font-weight: 500; font-size: var(--type-label); background: var(--bg-card-inner); }
+.gold-research-page .gold-reading-evidence-table th:first-child { padding-left: 8px; width: 28%; }
+.gold-research-page .gold-reading-evidence-table th button { background: none; border: none; color: var(--fa-text-primary); text-align: left; font-size: var(--type-body); font-weight: 500; padding: 4px 0; }
+.gold-research-page .gold-reading-evidence-table th button:hover { color: var(--brand); }
+.gold-research-page .gold-reading-evidence-table th button:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.gold-research-page .gold-reading-evidence-table tr.is-selected { background: var(--bg-card-inner); }
+.gold-research-page .gold-reading-evidence-table small { display: block; color: var(--fa-text-muted); font-size: var(--type-label); margin-top: 4px; }
+.gold-research-page .gold-reading-evidence-table td strong { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.gold-research-page .gold-reading-impact { display: grid; gap: 4px; font-size: var(--type-label); }
+.gold-research-page .gold-reading-factor-detail { display: grid; gap: 8px; padding: 16px; background: var(--bg-card-inner); border-left: 2px solid var(--brand); }
+.gold-research-page .gold-reading-factor-detail[hidden] { display: none; }
+.gold-research-page .gold-reading-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.gold-research-page .gold-reading-change-chart .gold-reading-svg { max-height: 340px; }
+.gold-research-page .gold-reading-axis-label { fill: var(--fa-text-primary); font-size: 12px; }
+.gold-research-page .gold-reading-axis-tick { fill: var(--fa-text-muted); font-size: 10px; }
+.gold-research-page .gold-reading-chart-value { fill: var(--fa-text-primary); font: 11px var(--font-mono); font-variant-numeric: tabular-nums; }
+.gold-research-page .gold-reading-axis-label.gold-tone--up { fill: var(--up); }
+.gold-research-page .gold-reading-axis-label.gold-tone--down { fill: var(--down); }
+.gold-research-page .gold-reading-axis-label.gold-tone--warn { fill: var(--warn); }
+.gold-research-page .gold-reading-axis-label.gold-tone--info { fill: var(--info); }
+.gold-research-page .gold-reading-chart-value.gold-tone--up { fill: var(--up); }
+.gold-research-page .gold-reading-chart-value.gold-tone--down { fill: var(--down); }
+.gold-research-page .gold-reading-chart-guide { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+.gold-research-page .gold-reading-zero-line { stroke: var(--fa-text-muted); stroke-width: 1; }
+.gold-research-page .gold-reading-chart-select { display: flex; gap: 8px; align-items: center; color: var(--fa-text-muted); font-size: var(--type-label); }
+.gold-research-page .gold-reading-chart-select select { max-width: 100%; padding: 6px 10px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--fa-text-primary); }
+.gold-research-page .gold-reading-chart-date { display: block; margin-top: 6px; color: var(--warn); }
+.gold-research-page .gold-reading-data-status--stale, .gold-research-page .gold-reading-data-status--unverified { color: var(--warn); }
+.gold-research-page .gold-reading-data-status--fresh, .gold-research-page .gold-reading-data-status--recent { color: var(--up); }
+.gold-research-page .gold-reading-level-marker--up { background: var(--up); }
+.gold-research-page .gold-reading-level-marker--down { background: var(--down); }
+.gold-research-page .gold-reading-level-marker--warn { background: var(--warn); }
+.gold-research-page .gold-reading-level-marker--info { background: var(--info); }
+@media (max-width: 640px) {
+  .gold-research-page .gold-reading-tabs button { min-width: 0; flex: 1; padding: 10px 8px; }
+  .gold-research-page .gold-reading-tabs small { display: none; }
+  .gold-research-page .gold-reading-takeaways { grid-template-columns: 1fr; gap: 16px; }
+  .gold-research-page .gold-reading-judgment { padding: 16px; }
+  .gold-research-page .gold-reading-horizon-row { grid-template-columns: 1fr; gap: 12px; }
+}
+
+.gold-research-page .gold-workspace-header { border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+.gold-research-page .fa-page-title { font-size: 24px; font-weight: 600; letter-spacing: 0; line-height: 1.35; }
+.gold-research-page .analysis-view { display: grid; gap: 16px; min-width: 0; }
+.gold-research-page .analysis-toolbar, .gold-research-page .analysis-section-label,
+.gold-research-page .analysis-panel > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.gold-research-page .analysis-toolbar:empty { display: none; }
+.gold-research-page .analysis-caption, .gold-research-page .analysis-section-label span,
+.gold-research-page .analysis-panel > header small { font-size: 12px; color: var(--ink-muted); }
+.gold-research-page .analysis-section-label { margin-bottom: 10px; }
+.gold-research-page .analysis-section-label h2, .gold-research-page .analysis-panel > h2,
+.gold-research-page .analysis-panel header h2 { font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: 0; }
+.gold-research-page .analysis-segment { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); }
+.gold-research-page .analysis-segment button { padding: 3px 12px; font-size: 12px; color: var(--ink-muted); border-radius: 4px; }
+.gold-research-page .analysis-segment button[aria-pressed="true"] { background: var(--bg-card); color: var(--ink-1); box-shadow: var(--shadow-card); font-weight: 600; }
+.gold-research-page .analysis-take, .gold-research-page .analysis-panel, .gold-research-page .analysis-metrics article {
+  min-width: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+}
+.gold-research-page .analysis-take { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(220px, 1fr); gap: 22px; align-items: center; padding: 20px 24px; border-left: 0; }
+.gold-research-page .analysis-take h2, .gold-research-page .analysis-take h3 { color: var(--gold-accent); font-size: 12px; font-weight: 650; margin-bottom: 6px; }
+.gold-research-page .analysis-take .report-reading-full { font-size: 15px; line-height: 1.75; }
+.gold-research-page .analysis-take aside { border: 1px solid var(--border); background: var(--bg-subtle); border-radius: var(--radius-sm); padding: 12px 15px; }
+.gold-research-page .analysis-grid { display: grid; align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.gold-research-page .analysis-panel { padding: 18px 20px; overflow-wrap: anywhere; }
+.gold-research-page .analysis-panel h3 { font-size: 15px; line-height: 1.5; font-weight: 650; }
+.gold-research-page .analysis-panel p, .gold-research-page .analysis-take aside p { font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.gold-research-page .analysis-panel .analysis-lead { color: var(--ink-1); font-size: 14px; margin: 8px 0; }
+.gold-research-page .analysis-rows { margin: 8px 0 0; }
+.gold-research-page .analysis-rows > div { padding: 8px 0; border-top: 1px solid var(--border); }
+.gold-research-page .analysis-rows > div:first-child { border-top: 0; }
+.gold-research-page .analysis-rows dt, .gold-research-page .analysis-factor-dossier h4 { color: var(--ink-1); font-size: 12px; font-weight: 650; }
+.gold-research-page .analysis-rows dd { color: var(--ink-2); font-size: 13px; line-height: 1.65; margin-top: 3px; }
+.gold-research-page .analysis-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.gold-research-page .analysis-metrics article { padding: 13px 16px; display: grid; align-content: start; }
+.gold-research-page .analysis-metrics article[data-tone="gold"] strong { color: var(--gold-accent); }
+.gold-research-page .analysis-metrics article[data-stale="true"] { border-color: var(--warn-border); }
+.gold-research-page .analysis-metrics h3, .gold-research-page .analysis-metrics span, .gold-research-page .analysis-metrics time { font-size: 12px; color: var(--ink-muted); }
+.gold-research-page .analysis-metrics strong { font-variant-numeric: tabular-nums; font-size: 23px; line-height: 1.4; color: var(--ink-1); margin: 4px 0; }
+.gold-research-page .analysis-metrics strong small { font-size: 12px; font-weight: 500; }
+.gold-research-page .analysis-metrics .analysis-metric-delta { font-weight: 600; }
+.gold-research-page .analysis-metrics .analysis-metric-delta[data-tone="up"] { color: var(--up); }
+.gold-research-page .analysis-metrics .analysis-metric-delta[data-tone="down"] { color: var(--down); }
+.gold-research-page .analysis-metrics .analysis-metric-delta[data-tone="warn"] { color: var(--warn); }
+.gold-research-page .analysis-edition-notice, .gold-research-page .analysis-note { color: var(--ink-2); font-size: 12px; padding-left: 10px; border-left: 2px solid var(--gold-accent); }
+.gold-research-page .analysis-edition-notice { margin: 0 0 14px; }
+.gold-research-page .analysis-status { font-size: 12px; font-weight: 600; color: var(--gold-accent); }
+.gold-research-page .analysis-panel blockquote { padding: 10px 14px; margin: 12px 0; border-left: 2px solid var(--gold-accent); background: var(--bg-subtle); }
+.gold-research-page .analysis-pending { font-size: 13px; color: var(--ink-2); }
+.gold-research-page .analysis-timeline li { display: grid; grid-template-columns: minmax(150px, .6fr) minmax(0, 2fr) auto; align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.gold-research-page .analysis-timeline time, .gold-research-page .analysis-timeline span { color: var(--ink-muted); font-size: 12px; }
+.gold-research-page .analysis-timeline a { color: var(--brand-link); }
+.gold-research-page .analysis-date { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-muted); font-size: 12px; }
+.gold-research-page .analysis-date select { background: var(--bg-card); color: var(--ink-1); padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); }
+.gold-research-page .analysis-table { width: 100%; border-collapse: collapse; text-align: right; font-variant-numeric: tabular-nums; }
+.gold-research-page .analysis-table :is(td, th) { padding: 7px 9px; border-bottom: 1px solid var(--border); }
+.gold-research-page .analysis-table th:first-child { text-align: left; }
+.gold-research-page .analysis-factor-layout { display: grid; grid-template-columns: minmax(170px, .9fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.gold-research-page .analysis-factor-index { display: grid; gap: 3px; padding: 10px; }
+.gold-research-page .analysis-factor-index a { display: flex; justify-content: space-between; padding: 6px 9px; color: var(--ink-2); border-radius: var(--radius-sm); }
+.gold-research-page .analysis-factor-index a[aria-current] { background: var(--gold-soft); color: var(--ink-1); font-weight: 650; }
+.gold-research-page .analysis-factor-index li a { font-size: 12px; padding-left: 20px; }
+.gold-research-page .analysis-factor-dossier > header { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.gold-research-page .v322-factor-group.analysis-panel { margin-top: 0; }
+.gold-research-page .analysis-date + .v322-table-scroll { margin-top: 10px; }
+@media (max-width: 900px) {
+  .gold-research-page .analysis-take, .gold-research-page .analysis-grid { grid-template-columns: 1fr; }
+  .gold-research-page .analysis-timeline li { grid-template-columns: 1fr; gap: 4px; }
+}
+.gold-research-page .analysis-evidence-table { text-align: left; font-size: 13px; line-height: 1.6; }
+.gold-research-page .analysis-evidence-table th:first-child { width: 22%; }
+.gold-research-page .analysis-evidence-table :is(th, td) { vertical-align: top; }
+.gold-research-page .analysis-followups { margin-top: 14px; }
+.gold-research-page .analysis-followups a { color: var(--brand-link); font-size: 12px; }
+.gold-research-page .analysis-section-links { display: flex; flex-wrap: wrap; gap: 18px; }
+.gold-research-page .analysis-evidence-source { justify-self: start; }
+.gold-research-page .gold-reading-scenarios article { padding: 15px; border-top: 2px solid var(--gold-border); background: var(--bg-subtle); border-radius: var(--radius-sm); }
+.gold-research-page .gold-reading-scenarios dd { white-space: pre-line; }
+.gold-research-page .analysis-transmission { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.gold-research-page .analysis-transmission h3 { color: var(--gold-accent); font-size: 12px; margin-bottom: 6px; }
+@media (max-width: 1100px) { .gold-research-page .analysis-transmission { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

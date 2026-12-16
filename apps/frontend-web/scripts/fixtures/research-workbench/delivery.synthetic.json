@@ -1,0 +1,487 @@
+{
+  "synthetic": true,
+  "description": "Contract fixtures only. Not producer/runtime evidence.",
+  "workbench": {
+    "synthetic": true,
+    "schema_version": "research_workbench.v1",
+    "mode": "frozen_research",
+    "status": "partial",
+    "generated_at": "2026-01-02T03:00:00Z",
+    "identity": {
+      "result_id": "synthetic-result-a",
+      "view_id": "current",
+      "snapshot_id": "synthetic/snapshot+?&",
+      "run_id": "synthetic-run-a",
+      "content_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "as_of": "2026-01-01T00:00:00Z",
+      "research_identity": null
+    },
+    "factors": [
+      {
+        "id": "real",
+        "label": "10Y 实际利率",
+        "group": "rates",
+        "status": "partial",
+        "facts": [
+          {
+            "key": "synthetic-real",
+            "label": "synthetic actual-rate observation",
+            "value": 0,
+            "unit": "%",
+            "observed_date": "2026-01-01",
+            "observed_at": null,
+            "source_id": "synthetic-source",
+            "source_version": "synthetic-v1",
+            "quality_status": "partial",
+            "missing_reason": "synthetic fixture"
+          }
+        ],
+        "impact_label": "bullish",
+        "impact_horizon": null,
+        "mechanism": "MUST_NOT_INFER_FROM_MIRROR",
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": "synthetic 下一检查",
+        "consumption_status": "mirror"
+      },
+      {
+        "id": "usd",
+        "label": "美元同窗响应",
+        "group": "rates",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "curve",
+        "label": "短长期收益率与利差",
+        "group": "rates",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "compensation",
+        "label": "市场通胀补偿",
+        "group": "rates",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "broad-dollar",
+        "label": "广义美元背景",
+        "group": "rates",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "fiscal-term",
+        "label": "财政供给与期限溢价",
+        "group": "rates",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "cpi",
+        "label": "CPI 公布预期差",
+        "group": "macro",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "inflation-trend",
+        "label": "统计通胀趋势与动量",
+        "group": "macro",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "pce",
+        "label": "核心 PCE 下一发布",
+        "group": "macro",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "growth",
+        "label": "增长就业及修订",
+        "group": "macro",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "policy",
+        "label": "政策三态定价",
+        "group": "macro",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "oil",
+        "label": "能源传导",
+        "group": "macro",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "credit",
+        "label": "高收益信用利差",
+        "group": "liquidity",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "funding-price",
+        "label": "隔夜融资价格",
+        "group": "liquidity",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "funding-quantity",
+        "label": "准备金与资金数量",
+        "group": "liquidity",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "execution-liquidity",
+        "label": "成交流动性与成本",
+        "group": "liquidity",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "gld",
+        "label": "GLD 黄金持仓",
+        "group": "funds",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "central-bank",
+        "label": "央行购金",
+        "group": "funds",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "premium",
+        "label": "亚洲实物溢价",
+        "group": "funds",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "cme",
+        "label": "CME 库存集中",
+        "group": "structure",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "cftc",
+        "label": "CFTC 管理基金净仓",
+        "group": "structure",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "ratio",
+        "label": "金银比",
+        "group": "structure",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      },
+      {
+        "id": "price-response",
+        "label": "同窗价格与结构验证",
+        "group": "price",
+        "status": "unknown",
+        "facts": [],
+        "impact_label": "unknown",
+        "impact_horizon": null,
+        "mechanism": null,
+        "price_response": null,
+        "counterevidence": [],
+        "next_verification": null,
+        "consumption_status": "unknown"
+      }
+    ],
+    "focus_factor_ids": [
+      "real"
+    ],
+    "sections": {
+      "causal_chain": [],
+      "cross_asset_response": null,
+      "daily_comparison": null,
+      "counterevidence": [],
+      "reassessment_paths": []
+    },
+    "evidence_projection": null,
+    "reason_codes": [
+      "synthetic_fixture_no_market_claim"
+    ],
+    "execution_allowed": false,
+    "delivery": {
+      "result_id": "synthetic-result-a",
+      "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "default_view_id": "current",
+      "selected_view_id": "current",
+      "views": [
+        {
+          "view_id": "current",
+          "label": "隔离视角一",
+          "horizon_key": "alpha",
+          "horizon_label": "源期限甲",
+          "scenario_key": "baseline",
+          "scenario_label": "源情景甲"
+        },
+        {
+          "view_id": "slower",
+          "label": "隔离视角二",
+          "horizon_key": "beta",
+          "horizon_label": "源期限乙",
+          "scenario_key": "baseline",
+          "scenario_label": "源情景甲"
+        },
+        {
+          "view_id": "stress",
+          "label": "隔离视角三",
+          "horizon_key": "alpha",
+          "horizon_label": "源期限甲",
+          "scenario_key": "stress",
+          "scenario_label": "源情景乙"
+        },
+        {
+          "view_id": "remote",
+          "label": "隔离视角四",
+          "horizon_key": "gamma",
+          "horizon_label": "源期限丙",
+          "scenario_key": "stress",
+          "scenario_label": "源情景乙"
+        }
+      ],
+      "fulltext": {
+        "available": true,
+        "content_hash": "4acf5e037a43da7ab153a9a0adb67ffa6a64a15b56d120c2002139013dd9b6ed",
+        "title": "隔离 synthetic 全文"
+      }
+    }
+  },
+  "versions": {
+    "schema_version": "research_workbench_versions.v1",
+    "status": "available",
+    "generated_at": "2026-01-01T02:00:00Z",
+    "items": [
+      {
+        "result_id": "synthetic-result-a",
+        "snapshot_id": "synthetic/snapshot+?&",
+        "run_id": "synthetic-run-a",
+        "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "trade_date": "2026-01-01",
+        "as_of": "2026-01-01T00:00:00Z",
+        "produced_at": "2026-01-01T01:00:00Z",
+        "label": "明确 synthetic 隔离版",
+        "default_view_id": "current",
+        "views": [
+          {
+            "view_id": "current",
+            "label": "隔离视角一",
+            "horizon_key": "alpha",
+            "horizon_label": "源期限甲",
+            "scenario_key": "baseline",
+            "scenario_label": "源情景甲"
+          },
+          {
+            "view_id": "slower",
+            "label": "隔离视角二",
+            "horizon_key": "beta",
+            "horizon_label": "源期限乙",
+            "scenario_key": "baseline",
+            "scenario_label": "源情景甲"
+          },
+          {
+            "view_id": "stress",
+            "label": "隔离视角三",
+            "horizon_key": "alpha",
+            "horizon_label": "源期限甲",
+            "scenario_key": "stress",
+            "scenario_label": "源情景乙"
+          },
+          {
+            "view_id": "remote",
+            "label": "隔离视角四",
+            "horizon_key": "gamma",
+            "horizon_label": "源期限丙",
+            "scenario_key": "stress",
+            "scenario_label": "源情景乙"
+          }
+        ],
+        "fulltext_available": true
+      }
+    ],
+    "reason_codes": [],
+    "execution_allowed": false
+  },
+  "fulltext": {
+    "schema_version": "research_workbench_fulltext.v1",
+    "status": "available",
+    "identity": {
+      "result_id": "synthetic-result-a",
+      "view_id": "current",
+      "snapshot_id": "synthetic/snapshot+?&",
+      "run_id": "synthetic-run-a",
+      "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "title": "隔离 synthetic 全文",
+    "markdown": "# 明确 synthetic 的隔离正文\n\n仅测试来源契约，不代表真实研究。\n\n<script>alert(\"unsafe\")</script>\n",
+    "content_hash": "4acf5e037a43da7ab153a9a0adb67ffa6a64a15b56d120c2002139013dd9b6ed",
+    "execution_allowed": false
+  }
+}

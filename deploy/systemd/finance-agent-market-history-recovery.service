@@ -1,0 +1,13 @@
+[Unit]
+Description=Recover missing completed XAUUSD bars and comparable daily closes
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/local/finance-agent/app
+EnvironmentFile=%h/local/finance-agent/config/runtime.env
+Environment=no_proxy=127.0.0.1,localhost,::1
+ExecStart=%h/local/finance-agent/app/.venv/bin/python scripts/reconcile_market_history.py --storage-root %h/local/finance-agent/storage
+TimeoutStartSec=240
+UMask=0077

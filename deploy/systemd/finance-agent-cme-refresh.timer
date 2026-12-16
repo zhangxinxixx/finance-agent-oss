@@ -1,0 +1,14 @@
+[Unit]
+Description=Collect CME preliminary and final bulletins on publication weekdays
+
+[Timer]
+# 15 minutes after each publication window; one retry an hour later.
+# Weekends never fire. Chicago timezone handles US daylight saving.
+OnCalendar=Mon..Fri *-*-* 00,01,10,11:15:00 America/Chicago
+Persistent=false
+AccuracySec=1s
+RandomizedDelaySec=0
+Unit=finance-agent-cme-refresh.service
+
+[Install]
+WantedBy=timers.target

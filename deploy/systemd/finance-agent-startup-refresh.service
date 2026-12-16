@@ -1,0 +1,13 @@
+[Unit]
+Description=Finance Agent refresh missing current data after the daily stack starts
+Requisite=finance-agent-daily.service
+After=finance-agent-daily.service
+PartOf=finance-agent-daily.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/local/finance-agent/app
+EnvironmentFile=%h/local/finance-agent/config/runtime.env
+ExecStart=%h/local/finance-agent/app/.venv/bin/python -B scripts/run_startup_refresh.py --storage-root %h/local/finance-agent/storage --apply
+TimeoutStartSec=10min
+UMask=0077

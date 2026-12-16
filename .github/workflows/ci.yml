@@ -1,0 +1,541 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, 'release/**', 'refactor/**']
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend contracts
+    runs-on: ubuntu-latest
+    env:
+      FINANCE_AGENT_DISABLE_BACKGROUND_JOBS: "1"
+      UV_CACHE_DIR: /tmp/uv-cache
+      no_proxy: 127.0.0.1,localhost,::1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: uv sync --locked --extra dev
+      - name: Compile Python sources
+        run: uv run python -m compileall -q apps database dagster_finance scripts
+      - name: Lint backend and tests
+        run: uv run ruff check apps tests
+      - name: Run macro daily runtime regressions
+        run: >-
+          uv run pytest -q --junitxml=test-results/macro-runtime.xml
+          tests/worker/test_gold_macro_daily_delivery.py
+          tests/worker/test_macro_daily_runtime.py
+          tests/dagster_finance/test_gold_macro_noon.py
+          tests/api/test_composite_reports_api.py
+          tests/api/test_report_detail_api.py
+          tests/api/test_report_timestamp_timezone.py
+          tests/test_llm_gateway.py
+          tests/test_llm_streaming.py
+      - name: Upload macro daily runtime test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macro-runtime-test-results
+          path: test-results/macro-runtime.xml
+          retention-days: 14
+      - name: Run core analysis and execution regression tests
+        run: >-
+          uv run pytest -q
+          tests/analysis
+          tests/api/test_quality_gate_service.py
+          tests/api/test_agent_analysis_api.py
+          tests/api/test_agent_read_model.py
+          tests/api/test_agent_analysis_inspect_api.py
+          tests/worker/test_agentloop_fallback_pipeline.py
+          tests/worker/test_premarket_composite_output_integration.py
+          tests/worker/test_premarket_composite_db_integration.py
+          tests/renderer/test_composite_output_contracts.py
+          tests/renderer/test_final_report_renderer.py
+          tests/runtime
+          tests/monitoring/test_data_quality_monitor.py
+          tests/data_control/test_data_control_agent.py
+          tests/event_sla/test_event_sla_pipeline.py
+          tests/scripts/test_run_event_sla_pipeline.py
+          tests/orchestration
+          tests/scheduler/test_automation_orchestration.py
+          tests/dagster_finance/test_automation_orchestration_schedule.py
+          tests/api/test_orchestration_api.py
+          tests/scripts/test_run_automation_orchestrator.py
+          tests/contracts
+          tests/architecture
+      - name: Run Gold report read-model contracts
+        run: >-
+          uv run pytest -q
+          tests/api/test_gold_policy_report_read_model_contract.py
+          tests/api/test_gold_policy_report_delivery_api.py
+          tests/api/test_report_detail_api.py
+          tests/api/test_report_history_visibility.py
+      - name: Run purged-report index visibility contracts
+        run: >-
+          uv run pytest -q
+          tests/api/test_report_purge_index_identity.py
+          tests/api/test_purged_output_reading.py
+      - name: Run warehouse, page-boundary and retention regression tests
+        run: >-
+          uv run pytest -q -m 'not live'
+          tests/database
+          tests/data_layer
+          tests/parsers/test_cme_pdf_parser.py
+          tests/api/test_page_data_boundary.py
+          tests/api/test_research_clock_contract.py
+          tests/api/test_frontend_compat_service.py
+          tests/api/test_macro_read_model_service.py
+          tests/api/test_dashboard_research_service.py
+          tests/api/test_gold_workspace.py
+          tests/api/test_market_ticker_sources.py
+          tests/collectors/test_twelvedata_client.py
+          tests/collectors/test_dxy_observation_dates.py
+          tests/worker/test_dagster_task_run_lifecycle.py
+          tests/dagster_finance/test_step_summary_status.py
+          tests/api/test_research_trade_plan.py
+          tests/worker/test_research_input_validation.py
+          tests/worker/test_rejected_output_retention.py
+          tests/dagster_finance/test_warehouse_maintenance.py
+          tests/scripts/test_prune_raw_sources.py
+          tests/scripts/test_prune_unqualified_outputs.py
+          tests/scripts/test_backfill_data_warehouse.py
+          tests/scripts/test_benchmark_jin10_vlm.py
+          tests/scripts/test_run_report_window_scan.py
+          tests/benchmarks/test_cme_serving_matrix.py
+          tests/scripts/test_run_gold_mainline_pipeline.py
+          tests/scripts/test_gold_mainline_cme_database.py
+          tests/worker/test_cme_export_no_rebuild.py
+          tests/worker/test_cme_serving_generation_reuse.py
+          tests/worker/test_cme_final_audit_fallback.py
+          tests/test_conftest_fixtures.py
+          tests/worker/test_dagster_agent_ops.py
+
+      - name: Run v3.2.2 producer and read-model contracts
+        env:
+          APP_ENV: test
+          DATABASE_URL: "sqlite:///:memory:"
+          PYTHON_DOTENV_DISABLED: "1"
+        run: >-
+          uv run pytest -q -m 'not live'
+          tests/api/test_calendar_read_model.py
+          tests/api/test_cme_observation_precomputed_read.py
+          tests/api/test_flow_read_model_service.py
+          tests/api/test_liquidity_read_model_service.py
+          tests/api/test_market_cross_asset_contract.py
+          tests/api/test_options_quality_http.py
+          tests/api/test_options_quality_service.py
+          tests/api/test_research_evidence_contract.py
+          tests/api/test_research_identity_contract.py
+          tests/api/test_research_workbench_api.py
+          tests/api/test_research_workbench_delivery.py
+          tests/api/test_research_workbench_legacy.py
+          tests/features/test_market_odds_qualification.py
+          tests/features/jin10/test_market_odds_evidence.py
+          tests/features/jin10/test_market_odds_source_anchors.py
+          tests/features/macro/test_liquidity_projection.py
+          tests/features/macro/test_provenance.py
+          tests/features/macro/test_warehouse_input_identity.py
+          tests/worker/test_calendar_dagster_delivery.py
+          tests/worker/test_calendar_persistence.py
+          tests/worker/test_flow_persistence.py
+          tests/worker/test_macro_flow_integration.py
+          tests/worker/test_macro_typed_persistence.py
+          tests/worker/test_research_workbench_delivery_integration.py
+          tests/worker/test_research_workbench_producer.py
+          tests/worker/test_research_workbench_views.py
+          tests/worker/test_technical_typed_persistence.py
+
+  report-api-bridge:
+    name: Report API consumer bridge
+    runs-on: ubuntu-latest
+    env:
+      FINANCE_AGENT_DISABLE_BACKGROUND_JOBS: "1"
+      UV_CACHE_DIR: /tmp/uv-cache
+      no_proxy: 127.0.0.1,localhost,::1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: apps/frontend-web/pnpm-lock.yaml
+      - name: Install Python dependencies
+        run: uv sync --locked --extra dev
+      - name: Install frontend dependencies
+        run: pnpm --dir apps/frontend-web install --frozen-lockfile
+      - name: Test actual report API responses against frontend consumers
+        run: uv run npm --prefix apps/frontend-web run test:report-api-bridge
+
+  gold-policy-core:
+    name: Gold Policy core
+    runs-on: ubuntu-latest
+    env:
+      FINANCE_AGENT_DISABLE_BACKGROUND_JOBS: "1"
+      UV_CACHE_DIR: /tmp/uv-cache
+      no_proxy: 127.0.0.1,localhost,::1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: uv sync --locked --extra dev
+      - name: Compile Gold Policy sources and tests
+        run: >-
+          uv run python -m compileall -q
+          apps/analysis/gold_policy
+          apps/evaluation/replay
+          apps/features/market_data
+          apps/features/news/formal_events.py
+          apps/features/positioning
+          apps/renderer/gold_policy_report.py
+          apps/renderer/gold_policy_report_bundle.py
+          scripts/run_gold_daily_close_chain.py
+          scripts/run_daily_macro_close.py
+          scripts/run_gold_daily_report.py
+          scripts/run_gold_mainline_pipeline.py
+          tests/scripts/test_run_daily_macro_close.py
+          tests/scripts/test_run_gold_daily_close_chain.py
+          tests/scripts/test_run_gold_daily_report.py
+          tests/analysis/test_gold_policy_v1_baseline_manifest.py
+          tests/architecture/test_gold_policy_ci_guards.py
+          tests/analysis/evaluation/test_replay.py
+          tests/analysis/test_gold_agent_artifacts.py
+          tests/analysis/test_coordinator_agent.py
+          tests/analysis/test_gold_analysis_policy.py
+          tests/analysis/test_gold_analysis_v2_contract.py
+          tests/analysis/test_gold_consistency_policy.py
+          tests/analysis/test_gold_consistency_schemas.py
+          tests/analysis/test_gold_cme_options_loader.py
+          tests/analysis/test_gold_cme_options_db_loader.py
+          tests/analysis/test_gold_cme_options_regime.py
+          tests/analysis/test_gold_daily_close_batch.py
+          tests/analysis/test_gold_daily_close_delivery.py
+          tests/analysis/test_gold_daily_close_five_day_replay.py
+          tests/analysis/test_gold_daily_close_v2_replay.py
+          tests/analysis/test_gold_daily_close_loop.py
+          tests/analysis/test_gold_daily_close_runtime.py
+          tests/analysis/test_gold_daily_close_schemas.py
+          tests/analysis/test_gold_daily_close_store.py
+          tests/analysis/test_gold_report_context_v1_1.py
+          tests/analysis/test_gold_feature_snapshot_adapter.py
+          tests/analysis/test_gold_feature_snapshot_policy.py
+          tests/analysis/test_gold_real10y_v2_contract.py
+          tests/analysis/test_gold_readiness_policy.py
+          tests/analysis/test_gold_readiness_v2_contract.py
+          tests/analysis/test_gold_feature_store.py
+          tests/analysis/test_gold_key_level_policy.py
+          tests/analysis/test_gold_key_level_controls.py
+          tests/analysis/test_gold_key_level_schemas.py
+          tests/renderer/test_gold_policy_report_v2.py
+          tests/renderer/test_gold_policy_report_bundle_v2.py
+          tests/analysis/test_gold_mainline_engine.py
+          tests/analysis/test_gold_materiality_policy.py
+          tests/analysis/test_gold_price_attribution_policy.py
+          tests/analysis/test_gold_price_attribution_v2_contract.py
+          tests/analysis/test_gold_runtime_agents.py
+          tests/analysis/test_gold_runtime_controls.py
+          tests/analysis/test_gold_state_schemas.py
+          tests/analysis/test_gold_state_v2_contract.py
+          tests/analysis/test_gold_state_transition_policy.py
+          tests/analysis/test_gold_state_transition_v2_policy.py
+          tests/analysis/test_gold_strategy_policy.py
+          tests/analysis/test_gold_strategy_schemas.py
+          tests/analysis/test_gold_strategy_v2_policy.py
+          tests/worker/test_artifact_registration.py
+          tests/evaluation/replay
+      - name: Lint Gold Policy sources and tests
+        run: >-
+          uv run ruff check
+          apps/analysis/gold_policy
+          apps/evaluation/replay
+          apps/features/market_data
+          apps/features/news/formal_events.py
+          apps/features/positioning
+          apps/renderer/gold_policy_report.py
+          apps/renderer/gold_policy_report_bundle.py
+          scripts/run_gold_daily_close_chain.py
+          scripts/run_daily_macro_close.py
+          scripts/run_gold_daily_report.py
+          scripts/run_gold_mainline_pipeline.py
+          tests/scripts/test_run_daily_macro_close.py
+          tests/scripts/test_run_gold_daily_close_chain.py
+          tests/scripts/test_run_gold_daily_report.py
+          tests/analysis/test_gold_policy_v1_baseline_manifest.py
+          tests/architecture/test_gold_policy_ci_guards.py
+          tests/analysis/evaluation/test_replay.py
+          tests/analysis/test_gold_agent_artifacts.py
+          tests/analysis/test_coordinator_agent.py
+          tests/analysis/test_gold_analysis_policy.py
+          tests/analysis/test_gold_analysis_v2_contract.py
+          tests/analysis/test_gold_consistency_policy.py
+          tests/analysis/test_gold_consistency_schemas.py
+          tests/analysis/test_gold_cme_options_loader.py
+          tests/analysis/test_gold_cme_options_db_loader.py
+          tests/analysis/test_gold_cme_options_regime.py
+          tests/analysis/test_gold_daily_close_batch.py
+          tests/analysis/test_gold_daily_close_delivery.py
+          tests/analysis/test_gold_daily_close_five_day_replay.py
+          tests/analysis/test_gold_daily_close_v2_replay.py
+          tests/analysis/test_gold_daily_close_loop.py
+          tests/analysis/test_gold_daily_close_runtime.py
+          tests/analysis/test_gold_daily_close_schemas.py
+          tests/analysis/test_gold_daily_close_store.py
+          tests/analysis/test_gold_report_context_v1_1.py
+          tests/analysis/test_gold_feature_snapshot_adapter.py
+          tests/analysis/test_gold_feature_snapshot_policy.py
+          tests/analysis/test_gold_real10y_v2_contract.py
+          tests/analysis/test_gold_readiness_policy.py
+          tests/analysis/test_gold_readiness_v2_contract.py
+          tests/analysis/test_gold_feature_store.py
+          tests/analysis/test_gold_key_level_policy.py
+          tests/analysis/test_gold_key_level_controls.py
+          tests/analysis/test_gold_key_level_schemas.py
+          tests/renderer/test_gold_policy_report_v2.py
+          tests/renderer/test_gold_policy_report_bundle_v2.py
+          tests/analysis/test_gold_mainline_engine.py
+          tests/analysis/test_gold_materiality_policy.py
+          tests/analysis/test_gold_price_attribution_policy.py
+          tests/analysis/test_gold_price_attribution_v2_contract.py
+          tests/analysis/test_gold_runtime_agents.py
+          tests/analysis/test_gold_runtime_controls.py
+          tests/analysis/test_gold_state_schemas.py
+          tests/analysis/test_gold_state_v2_contract.py
+          tests/analysis/test_gold_state_transition_policy.py
+          tests/analysis/test_gold_state_transition_v2_policy.py
+          tests/analysis/test_gold_strategy_policy.py
+          tests/analysis/test_gold_strategy_schemas.py
+          tests/analysis/test_gold_strategy_v2_policy.py
+          tests/worker/test_artifact_registration.py
+          tests/evaluation/replay
+      - name: Run Gold Policy core and replay safety tests
+        run: >-
+          mkdir -p test-results && uv run pytest -q --junitxml=test-results/gold-policy-core.xml
+          tests/scripts/test_run_daily_macro_close.py
+          tests/scripts/test_run_gold_daily_close_chain.py
+          tests/scripts/test_run_gold_daily_report.py
+          tests/analysis/test_gold_policy_v1_baseline_manifest.py
+          tests/architecture/test_gold_policy_ci_guards.py
+          tests/analysis/evaluation/test_replay.py
+          tests/analysis/test_gold_agent_artifacts.py
+          tests/analysis/test_coordinator_agent.py
+          tests/analysis/test_gold_analysis_policy.py
+          tests/analysis/test_gold_analysis_v2_contract.py
+          tests/analysis/test_gold_consistency_policy.py
+          tests/analysis/test_gold_consistency_schemas.py
+          tests/analysis/test_gold_cme_options_loader.py
+          tests/analysis/test_gold_cme_options_db_loader.py
+          tests/analysis/test_gold_cme_options_regime.py
+          tests/analysis/test_gold_daily_close_batch.py
+          tests/analysis/test_gold_daily_close_delivery.py
+          tests/analysis/test_gold_daily_close_five_day_replay.py
+          tests/analysis/test_gold_daily_close_v2_replay.py
+          tests/analysis/test_gold_daily_close_loop.py
+          tests/analysis/test_gold_daily_close_runtime.py
+          tests/analysis/test_gold_daily_close_schemas.py
+          tests/analysis/test_gold_daily_close_store.py
+          tests/analysis/test_gold_report_context_v1_1.py
+          tests/analysis/test_gold_feature_snapshot_adapter.py
+          tests/analysis/test_gold_feature_snapshot_policy.py
+          tests/analysis/test_gold_real10y_v2_contract.py
+          tests/analysis/test_gold_readiness_policy.py
+          tests/analysis/test_gold_readiness_v2_contract.py
+          tests/analysis/test_gold_feature_store.py
+          tests/analysis/test_gold_key_level_policy.py
+          tests/analysis/test_gold_key_level_controls.py
+          tests/analysis/test_gold_key_level_schemas.py
+          tests/renderer/test_gold_policy_report_v2.py
+          tests/renderer/test_gold_policy_report_bundle_v2.py
+          tests/analysis/test_gold_mainline_engine.py
+          tests/analysis/test_gold_materiality_policy.py
+          tests/analysis/test_gold_price_attribution_policy.py
+          tests/analysis/test_gold_price_attribution_v2_contract.py
+          tests/analysis/test_gold_runtime_agents.py
+          tests/analysis/test_gold_runtime_controls.py
+          tests/analysis/test_gold_state_schemas.py
+          tests/analysis/test_gold_state_v2_contract.py
+          tests/analysis/test_gold_state_transition_policy.py
+          tests/analysis/test_gold_state_transition_v2_policy.py
+          tests/analysis/test_gold_strategy_policy.py
+          tests/analysis/test_gold_strategy_schemas.py
+          tests/analysis/test_gold_strategy_v2_policy.py
+          tests/worker/test_artifact_registration.py
+          tests/evaluation/replay
+      - name: Upload Gold Policy JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gold-policy-core-junit
+          path: test-results/gold-policy-core.xml
+          if-no-files-found: warn
+
+  frontend:
+    name: Frontend contracts
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: apps/frontend-web/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck frontend
+        run: pnpm typecheck
+      - name: Test frontend contracts
+        run: pnpm test
+      - name: Build frontend
+        run: pnpm build
+
+  analysis-memory-postgres:
+    name: Analysis Memory PostgreSQL
+    runs-on: ubuntu-latest
+    env:
+      ANALYSIS_MEMORY_POSTGRES_URL: postgresql+psycopg2://postgres:postgres@127.0.0.1:55449/finance_agent_test
+      APP_ENV: test
+      DATABASE_URL: "sqlite:///:memory:"
+      PYTHON_DOTENV_DISABLED: "1"
+      FINANCE_AGENT_DISABLE_BACKGROUND_JOBS: "1"
+      UV_CACHE_DIR: /tmp/uv-cache
+      no_proxy: 127.0.0.1,localhost,::1
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: finance_agent_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 55449:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d finance_agent_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: uv sync --locked --extra dev
+      - name: Run PostgreSQL migration and CAS checks
+        shell: bash
+        run: >-
+          mkdir -p test-results &&
+          uv run pytest -q --tb=short
+          --junitxml=test-results/analysis-memory-postgres.xml
+          tests/database/test_public_postgres_upgrade.py
+          tests/database/test_cme_evidence_foundation.py
+          tests/database/test_cme_results.py
+          tests/database/test_cme_compact_results.py
+          tests/database/test_cme_input_batching.py
+          tests/database/test_cme_publication_batching.py
+          tests/database/test_cme_publication_batch_read.py
+          tests/database/test_cme_nearest_two_scope.py
+          tests/database/test_cme_exposure_batching.py
+          tests/database/test_cme_continuous_numeric.py
+          tests/database/test_cme_expiry_source_map.py
+          tests/database/test_cme_publication.py
+          tests/database/test_cme_serving.py
+          tests/database/test_cme_readmodel.py
+          tests/database/test_cme_readmodel_batching.py
+          tests/database/test_cme_document_identity_phase.py
+          tests/api/test_cme_precomputed_read.py
+          tests/api/test_options_reader_isolation.py
+          tests/api/test_options_error_contract.py
+          tests/api/test_cme_document_identity_http.py
+          tests/analysis/test_gold_cme_options_db_loader.py
+          tests/analysis/test_cme_ui_projection.py
+          tests/data_layer/test_cme_evidence_ingestion.py
+          tests/data_layer/test_cme_scoped_read.py
+          tests/data_layer/test_warehouse_source_loading.py
+          tests/worker/test_cme_persistence.py
+          tests/worker/test_cme_final_audit_fallback.py
+          tests/worker/test_cme_nearest_two_worker.py
+          tests/worker/test_cme_pipeline.py
+          tests/worker/test_gold_macro_daily_postgres.py
+          tests/database/test_calendar_migration_chain.py
+          tests/database/test_calendar_insert_immutability.py
+          tests/database/test_market_odds_results.py
+          tests/database/test_market_odds_migration_chain.py
+          tests/database/test_macro_results.py
+          tests/database/test_macro_serving.py
+          tests/database/test_research_workbench_results.py
+          tests/worker/test_research_workbench_delivery_integration.py
+          tests/worker/test_research_workbench_views.py
+          tests/worker/test_calendar_dagster_delivery.py
+      - name: Upload PostgreSQL test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-memory-postgres-test-results
+          path: test-results/analysis-memory-postgres.xml
+          if-no-files-found: warn
+
+  standalone:
+    name: Standalone workbench
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      no_proxy: 127.0.0.1,localhost,::1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: apps/frontend-web/pnpm-lock.yaml
+      - name: Verify a clean checkout and persistent restart
+        run: bash scripts/check_quickstart.sh
+      - name: Test isolated configuration and the source registry
+        env:
+          DATABASE_URL: "sqlite:///:memory:"
+          PYTHON_DOTENV_DISABLED: "1"
+        run: >-
+          uv run --locked --extra dev pytest -q
+          tests/api/test_frontend_compat_service.py
+          tests/api/test_ds_status_init.py
+          tests/api/test_scheduler_activity.py
+          tests/runtime/test_secret_resolver.py
+          tests/worker/test_market_risk_schedule.py
+          tests/worker/test_policy_liquidity_pipeline.py
+          tests/worker/test_gold_period_review.py
+          tests/analysis/test_options_expiry_comparison.py

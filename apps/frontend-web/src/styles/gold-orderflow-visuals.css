@@ -1,0 +1,84 @@
+.flow-desk-grid {
+  display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(320px, 1fr);
+  gap: var(--space-8); align-items: start; scroll-margin-top: 76px;
+}
+.flow-desk-grid .analysis-chart-frame, .flow-matrix-frame {
+  padding: var(--space-8); min-width: 0;
+  border-radius: var(--radius-md); font-variant-numeric: tabular-nums lining-nums;
+}
+.flow-desk-grid .analysis-chart-header h2, .flow-matrix-frame .analysis-chart-header h2 { font-size: var(--type-section-title); }
+.flow-desk-grid .analysis-chart-status [role="group"], .flow-matrix-frame .analysis-chart-status [role="group"] {
+  padding: 2px; border-radius: var(--radius-sm); box-shadow: none; flex-wrap: nowrap;
+}
+.flow-desk-grid .analysis-chart-status [role="group"] button, .flow-matrix-frame .analysis-chart-status [role="group"] button {
+  border-radius: var(--radius-sm); padding: var(--space-2) var(--space-4); font-size: var(--type-caption);
+  min-height: 36px; box-shadow: none; white-space: nowrap;
+}
+.flow-instrument-line { display: flex; width: 100%; gap: var(--space-6); align-items: end; justify-content: space-between; flex-wrap: wrap; }
+.flow-venue-select, .flow-quote { display: grid; gap: 2px; color: var(--fg-4); font-size: var(--type-caption); }
+.flow-venue-select select {
+  border-radius: var(--radius-sm); border: 1px solid var(--border); color: var(--fg-1); background: var(--bg-surface);
+  padding: var(--space-2) var(--space-4); min-height: 36px; font-size: var(--type-body); font-weight: 600;
+}
+.flow-quote { text-align: end; }
+.flow-quote strong { color: var(--ink-1); font-size: var(--type-panel-value, 24px); line-height: 1.1; font-weight: 600; }
+.flow-quote small { font-size: var(--type-caption); color: var(--fg-3); font-weight: 500; }
+.flow-price-frame .analysis-chart-content { margin-top: var(--space-3); }
+.flow-desk-grid .analysis-chart-footer, .flow-matrix-frame .analysis-chart-footer {
+  border-top: 1px solid var(--border); padding-top: var(--space-4); font-size: var(--type-caption);
+}
+.flow-verdict-frame .analysis-chart-conclusion { margin-top: var(--space-4); }
+.flow-verdict-frame #orderflow-conclusion { display: block; color: var(--fg-1); font-size: var(--type-section-title); line-height: 1.5; margin-bottom: var(--space-2); }
+.flow-verdict-frame .analysis-chart-conclusion { font-size: var(--type-body); }
+.flow-reference-reading { display: block; margin-top: var(--space-2); color: var(--fg-3); }
+.flow-balances { --name-w: 88px; --value-w: 58px; }
+.flow-balance-axis {
+  display: flex; justify-content: space-between; margin-inline: calc(var(--name-w) + var(--space-3)) calc(var(--value-w) + var(--space-3));
+  color: var(--fg-4); font-size: var(--type-caption);
+}
+.flow-balance-row {
+  width: 100%; display: grid; align-items: center; grid-template-columns: var(--name-w) minmax(0, 1fr) var(--value-w);
+  gap: var(--space-3); min-height: 39px; padding: var(--space-2) 0; font-size: var(--type-body); text-align: left;
+  border-radius: var(--radius-sm); background: transparent; color: var(--ink-2);
+}
+.flow-balance-row:hover { background: var(--bg-hover); }
+.flow-balance-row.group-start { border-top: 1px solid var(--border); border-radius: 0; }
+.flow-balance-row[aria-pressed="true"] .flow-balance-name strong { color: var(--brand-link); }
+.flow-balance-name { display: grid; line-height: 1.3; }
+.flow-balance-name small { color: var(--fg-4); font-size: var(--type-caption); }
+.flow-balance-row > b { justify-self: end; font-weight: 600; }
+.flow-balance-track { height: 10px; position: relative; background: var(--bg-card-inner); }
+.flow-balance-track::after { position: absolute; left: 50%; top: -4px; bottom: -4px; content: ""; border-left: 1px solid var(--fg-4); }
+.flow-balance-track > span { top: 0; bottom: 0; position: absolute; }
+.flow-balance-track .net-buy { background: var(--market-up); }
+.flow-balance-track .net-sell { background: var(--market-down); }
+.flow-balance-track.is-missing { background: repeating-linear-gradient(135deg,var(--bg-card-inner) 0 3px,var(--border) 3px 5px); }
+.flow-balance-track.is-missing::after, .flow-balance-track.is-quiet::after { display: none; }
+.flow-matrix { --flow-label: 132px; min-width: 0; }
+.flow-matrix-row { display: grid; grid-template-columns: var(--flow-label) minmax(0, 1fr); gap: var(--space-4); align-items: center; margin-bottom: 3px; }
+.flow-matrix-row.group-start { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 5px; }
+.flow-matrix-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--type-body); }
+.flow-matrix-name span { color: var(--fg-4); font-size: var(--type-caption); }
+.flow-cells { display: grid; grid-template-columns: repeat(var(--flow-cols),minmax(0,1fr)); gap: 2px; }
+.flow-cell { display: grid; place-items: center; height: 23px; min-width: 0; padding: 0; color: var(--ink-1); font-size: var(--type-caption); line-height: 1; border-radius: 2px; }
+.flow-cell.is-buy, .flow-scale-key .is-buy { background: color-mix(in srgb, var(--market-up) var(--cell-weight, 46%), var(--bg-card)); }
+.flow-cell.is-sell, .flow-scale-key .is-sell { background: color-mix(in srgb, var(--market-down) var(--cell-weight, 46%), var(--bg-card)); }
+.flow-cell.is-flat, .flow-scale-key .is-flat { background: var(--bg-hover); }
+.flow-cell.is-quiet, .flow-scale-key .is-quiet { background: var(--bg-card-inner); color: var(--fg-3); }
+.flow-cell.is-missing, .flow-scale-key .is-missing {
+  background: repeating-linear-gradient(135deg, var(--bg-card-inner) 0 3px, var(--border) 3px 5px);
+}
+.flow-cell:hover, .flow-cell[aria-pressed="true"] { outline: 2px solid var(--brand-link); outline-offset: -2px; }
+.flow-cell:focus-visible, .flow-balance-row:focus-visible, .flow-venue-select select:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px; position: relative; z-index: 1;
+}
+.flow-matrix-ticks { display: flex; justify-content: space-between; margin-left: calc(var(--flow-label) + var(--space-4)); color: var(--fg-4); font-size: var(--type-caption); }
+.flow-scale-key { display: flex; gap: var(--space-3) var(--space-6); flex-wrap: wrap; margin-top: var(--space-4); font-size: var(--type-caption); color: var(--fg-3); }
+.flow-scale-key span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.flow-scale-key i { width: 16px; height: 15px; text-align: center; line-height: 15px; font-style: normal; color: var(--ink-1); }
+.flow-cell-reading { margin: var(--space-3) 0 0; font-size: var(--type-body); line-height: 1.5; color: var(--ink-2); }
+.flow-cell-inspector { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); }
+.flow-cell-inspector button { color: var(--brand-link); font-size: var(--type-caption); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1099px) {
+  .flow-desk-grid { grid-template-columns: minmax(0, 1fr); }
+}

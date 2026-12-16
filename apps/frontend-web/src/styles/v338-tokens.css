@@ -1,0 +1,283 @@
+/* ==========================================================================
+   Finance-Agent v3.3.8 Editorial Institutional Design Tokens
+   Light: Warm Paper & Ink | Dark: Obsidian & Champagne
+   Includes transitional aliases so legacy pages harmonize across both themes.
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces: Warm Paper & Ink */
+  --bg-canvas: #f4f2ec;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7f5f0;
+  --bg-hover: #ece9e1;
+  --bg-elevated: #ffffff;
+  --bg-header: rgba(255, 255, 255, 0.92);
+
+  /* Borders & Hairlines */
+  --border: rgba(28, 36, 48, 0.105);
+  --border-strong: rgba(18, 25, 38, 0.175);
+  --shadow-card: 0 1px 2px rgba(15, 23, 36, 0.035), 0 6px 18px -6px rgba(15, 23, 36, 0.045);
+  --shadow-hover: 0 10px 26px -8px rgba(15, 23, 36, 0.095), 0 2px 6px rgba(15, 23, 36, 0.045);
+  --shadow-float: 0 20px 48px -10px rgba(15, 23, 36, 0.16);
+
+  /* Ink / Typography */
+  --ink-1: #12151c;
+  --ink-2: #3a404d;
+  --ink-3: #5e6675;
+  --ink-muted: #656e78;
+
+  /* Brand & Interactive Accents */
+  --gold-accent: #92691e;
+  --gold-cta-bg: #151821;
+  --gold-cta-hover: #282e3d;
+  --gold-cta-ink: #ffffff;
+  --gold-soft: rgba(184, 127, 11, 0.1);
+  --gold-border: rgba(184, 127, 11, 0.28);
+
+  --link: #285d82;
+  --link-hover: #1a4666;
+  --link-soft: rgba(30, 78, 199, 0.075);
+
+  /* Semantic Gold Impact Colors */
+  --impact-support-ink: #0f7052;
+  --impact-support-bg: rgba(15, 112, 82, 0.085);
+  --impact-support-border: rgba(15, 112, 82, 0.22);
+
+  --impact-pressure-ink: #b92632;
+  --impact-pressure-bg: rgba(185, 38, 50, 0.085);
+  --impact-pressure-border: rgba(185, 38, 50, 0.22);
+
+  --impact-mixed-ink: #9a5b09;
+  --impact-mixed-bg: rgba(180, 108, 12, 0.09);
+  --impact-mixed-border: rgba(180, 108, 12, 0.24);
+
+  --impact-unknown-ink: #5a6270;
+  --impact-unknown-bg: rgba(90, 98, 112, 0.08);
+  --impact-unknown-border: rgba(90, 98, 112, 0.18);
+
+  /* Chart Series Palette */
+  --chart-gold: #c2820a;
+  --chart-blue: #2457d6;
+  --chart-purple: #6d48d6;
+  --chart-emerald: #11825f;
+  --chart-rose: #cc3340;
+  --chart-slate: #8a93a3;
+  --chart-grid: rgba(17, 24, 39, 0.07);
+  --chart-marker-surface: #ffffff;
+
+  /* Radii */
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  /* Typography — Unified Self-Hosted IBM Plex Superfamily */
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans SC", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-heading: "IBM Plex Sans", "IBM Plex Sans SC", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-ui: var(--font-sans);
+  --font-display: var(--font-heading);
+  --font-report: "IBM Plex Sans", "IBM Plex Sans SC", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-market: "IBM Plex Sans", "IBM Plex Sans SC", system-ui, sans-serif;
+  --font-chart-label: "IBM Plex Sans", "IBM Plex Sans SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --focus-ring: 0 0 0 3px rgba(30, 78, 199, 0.24);
+
+  /* Transitional legacy token mappings */
+  --bg-app: var(--bg-canvas);
+  --bg-shell: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-card: var(--bg-surface);
+  --bg-card-inner: var(--bg-subtle);
+  --bg-section: var(--bg-subtle);
+  --bg-sidebar: var(--bg-surface);
+  --bg-active: var(--gold-soft);
+  --border-faint: var(--border);
+  --border-shell: var(--border);
+  --fg-1: var(--ink-1);
+  --fg-2: var(--ink-2);
+  --fg-3: var(--ink-2);
+  --fg-4: var(--ink-3);
+  --fg-5: var(--ink-muted);
+  --fg-6: var(--ink-muted);
+  --fg-meta: var(--ink-muted);
+  --fa-text-primary: var(--ink-1);
+  --fa-text-label: var(--ink-muted);
+  --fa-text-faint: var(--ink-muted);
+  --brand: var(--gold-accent);
+  --brand-link: var(--gold-accent);
+  --brand-gold: var(--gold-accent);
+  --brand-dim: var(--gold-soft);
+  --up: var(--impact-support-ink);
+  --up-soft: var(--impact-support-bg);
+  --up-border: var(--impact-support-border);
+  --down: var(--impact-pressure-ink);
+  --down-soft: var(--impact-pressure-bg);
+  --down-border: var(--impact-pressure-border);
+  --warn: var(--impact-mixed-ink);
+  --warn-soft: var(--impact-mixed-bg);
+  --warn-border: var(--impact-mixed-border);
+  --info: var(--link);
+  --info-soft: var(--link-soft);
+  --color-bg-root: var(--bg-canvas);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-card: var(--bg-surface);
+  --color-bg-hover: var(--bg-hover);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border);
+  --color-text-primary: var(--ink-1);
+  --color-text-secondary: var(--ink-2);
+  --color-text-tertiary: var(--ink-3);
+  --color-text-muted: var(--ink-muted);
+  --color-accent: var(--gold-accent);
+  --color-accent-soft: var(--gold-accent);
+  --color-accent-gold: var(--gold-accent);
+  --color-gold-subtle: var(--gold-soft);
+  --color-bullish: var(--impact-support-ink);
+  --color-bearish: var(--impact-pressure-ink);
+  --color-up-subtle: var(--impact-support-bg);
+  --color-down-subtle: var(--impact-pressure-bg);
+  --color-warning: var(--impact-mixed-ink);
+  --dashboard-page-bg: var(--bg-canvas);
+  --dashboard-surface: var(--bg-surface);
+  --dashboard-surface-strong: var(--bg-subtle);
+  --dashboard-header: var(--bg-subtle);
+  --dashboard-rule: var(--border);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces: Obsidian & Champagne */
+  --bg-canvas: #0a0b0e;
+  --bg-surface: #111318;
+  --bg-subtle: #171a21;
+  --bg-hover: #1e222b;
+  --bg-elevated: #1a1e27;
+  --bg-header: rgba(13, 15, 19, 0.88);
+
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.48);
+  --shadow-float: 0 22px 52px rgba(0, 0, 0, 0.65);
+
+  --ink-1: #f2f4f8;
+  --ink-2: #cad0dc;
+  --ink-3: #9ba4b5;
+  --ink-muted: #9ea8b8;
+
+  --gold-accent: #e2b44b;
+  --gold-cta-bg: #e2b44b;
+  --gold-cta-hover: #ecc567;
+  --gold-cta-ink: #0e1015;
+  --gold-soft: rgba(226, 180, 75, 0.12);
+  --gold-border: rgba(226, 180, 75, 0.3);
+
+  --link: #92b9e0;
+  --link-hover: #9bc0ff;
+  --link-soft: rgba(115, 167, 255, 0.12);
+
+  --impact-support-ink: #3dd5a2;
+  --impact-support-bg: rgba(61, 213, 162, 0.11);
+  --impact-support-border: rgba(61, 213, 162, 0.25);
+
+  --impact-pressure-ink: #f87b87;
+  --impact-pressure-bg: rgba(248, 123, 135, 0.12);
+  --impact-pressure-border: rgba(248, 123, 135, 0.26);
+
+  --impact-mixed-ink: #f2b94b;
+  --impact-mixed-bg: rgba(242, 185, 75, 0.12);
+  --impact-mixed-border: rgba(242, 185, 75, 0.26);
+
+  --impact-unknown-ink: #949eb0;
+  --impact-unknown-bg: rgba(148, 158, 176, 0.11);
+  --impact-unknown-border: rgba(148, 158, 176, 0.22);
+
+  --chart-gold: #e2b44b;
+  --chart-blue: #6ea2ff;
+  --chart-purple: #a78bfa;
+  --chart-emerald: #3dd5a2;
+  --chart-rose: #f87b87;
+  --chart-slate: #7e8799;
+  --chart-grid: rgba(255, 255, 255, 0.065);
+  --chart-marker-surface: #171c23;
+
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans SC", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-heading: "IBM Plex Sans", "IBM Plex Sans SC", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-ui: var(--font-sans);
+  --font-display: var(--font-heading);
+  --font-report: "IBM Plex Sans", "IBM Plex Sans SC", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-market: "IBM Plex Sans", "IBM Plex Sans SC", system-ui, sans-serif;
+  --font-chart-label: "IBM Plex Sans", "IBM Plex Sans SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --focus-ring: 0 0 0 3px rgba(115, 167, 255, 0.35);
+
+  /* Transitional legacy token mappings */
+  --bg-app: var(--bg-canvas);
+  --bg-shell: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-card: var(--bg-surface);
+  --bg-card-inner: var(--bg-subtle);
+  --bg-section: var(--bg-subtle);
+  --bg-sidebar: var(--bg-surface);
+  --bg-active: var(--gold-soft);
+  --border-faint: var(--border);
+  --border-shell: var(--border);
+  --fg-1: var(--ink-1);
+  --fg-2: var(--ink-2);
+  --fg-3: var(--ink-2);
+  --fg-4: var(--ink-3);
+  --fg-5: var(--ink-muted);
+  --fg-6: var(--ink-muted);
+  --fg-meta: var(--ink-muted);
+  --fa-text-primary: var(--ink-1);
+  --fa-text-label: var(--ink-muted);
+  --fa-text-faint: var(--ink-muted);
+  --brand: var(--gold-accent);
+  --brand-link: var(--gold-accent);
+  --brand-gold: var(--gold-accent);
+  --brand-dim: var(--gold-soft);
+  --up: var(--impact-support-ink);
+  --up-soft: var(--impact-support-bg);
+  --up-border: var(--impact-support-border);
+  --down: var(--impact-pressure-ink);
+  --down-soft: var(--impact-pressure-bg);
+  --down-border: var(--impact-pressure-border);
+  --warn: var(--impact-mixed-ink);
+  --warn-soft: var(--impact-mixed-bg);
+  --warn-border: var(--impact-mixed-border);
+  --info: var(--link);
+  --info-soft: var(--link-soft);
+  --color-bg-root: var(--bg-canvas);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-card: var(--bg-surface);
+  --color-bg-hover: var(--bg-hover);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border);
+  --color-text-primary: var(--ink-1);
+  --color-text-secondary: var(--ink-2);
+  --color-text-tertiary: var(--ink-3);
+  --color-text-muted: var(--ink-muted);
+  --color-accent: var(--gold-accent);
+  --color-accent-soft: var(--gold-accent);
+  --color-accent-gold: var(--gold-accent);
+  --color-gold-subtle: var(--gold-soft);
+  --color-bullish: var(--impact-support-ink);
+  --color-bearish: var(--impact-pressure-ink);
+  --color-up-subtle: var(--impact-support-bg);
+  --color-down-subtle: var(--impact-pressure-bg);
+  --color-warning: var(--impact-mixed-ink);
+  --dashboard-page-bg: var(--bg-canvas);
+  --dashboard-surface: var(--bg-surface);
+  --dashboard-surface-strong: var(--bg-subtle);
+  --dashboard-header: var(--bg-subtle);
+  --dashboard-rule: var(--border);
+}

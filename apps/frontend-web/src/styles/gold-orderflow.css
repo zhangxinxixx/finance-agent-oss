@@ -1,0 +1,57 @@
+.gold-orderflow-section { min-width: 0; }
+.gold-orderflow-section-heading {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 20px; margin-bottom: 12px;
+}
+.gold-orderflow-section-heading h2 { margin: 0; color: var(--ink-1); font-size: 19px; font-weight: 650; }
+.gold-orderflow-section-heading span, .gold-orderflow-note { color: var(--fg-4); font-size: 13px; }
+.gold-orderflow .market-v338-table { width: 100%; font-variant-numeric: tabular-nums; }
+.gold-orderflow .market-v338-table small { display: block; color: var(--fg-4); font-size: 11px; font-weight: 450; }
+.gold-orderflow .market-v338-table th[scope="row"] {
+  padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; color: var(--ink-1);
+}
+.gold-orderflow-note { margin: 10px 0 2px; line-height: 1.55; }
+.gold-orderflow-sources { min-width: 0; border-top: 1px solid var(--border); padding-top: 12px; }
+.gold-orderflow-sources summary { cursor: pointer; color: var(--fg-2); font-size: 14px; font-weight: 600; }
+.gold-orderflow-sources[open] summary { margin-bottom: 12px; }
+.gold-orderflow-sources td:last-child { white-space: normal; overflow-wrap: anywhere; max-width: 42ch; }
+.gold-orderflow-reference { justify-self: start; color: var(--brand-link); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.orderflow-reading { display: grid; gap: 20px; color: var(--ink-2); }
+.orderflow-dateline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 16px; font-size: 12px; }
+.orderflow-dateline strong { color: var(--ink-2); font-weight: 650; }
+.orderflow-dateline span { color: var(--fg-4); font-variant-numeric: tabular-nums; }
+.orderflow-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.orderflow-groups section + section { border-left: 1px solid var(--border); padding-left: 24px; }
+.orderflow-reading h3 { margin: 6px 0 5px; color: var(--ink-1); font-size: 18px; line-height: 1.45; }
+.orderflow-groups p, .orderflow-outlook p { margin: 4px 0; font-size: 13.5px; line-height: 1.65; }
+.orderflow-passive { color: var(--fg-3); }
+.orderflow-outlook { padding: 15px 0 0; border-top: 1px solid var(--border); }
+.orderflow-disclosure { min-width: 0; }
+.orderflow-disclosure > summary { width: fit-content; cursor: pointer; font-size: 13px; font-weight: 650; color: var(--brand-link); }
+.orderflow-disclosure[open] > summary { margin-bottom: 12px; }
+.orderflow-outlook .orderflow-disclosure { margin-top: 8px; }
+.orderflow-horizon { margin-block: 10px; font-size: 13px; }
+.orderflow-horizon p { white-space: pre-line; }
+.orderflow-operations { border-top: 1px solid var(--border); padding-top: 12px; }
+.orderflow-operations > section { margin-block: 18px; }
+
+.cg-positioning {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  font-size: var(--type-body);
+  color: var(--ink-2);
+  line-height: 1.65;
+}
+.cg-positioning h3 { margin: var(--space-3) 0 0; font-size: var(--type-page-title); font-weight: 600; color: var(--ink-1); }
+.cg-positioning p { margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.cg-positioning .orderflow-disclosure { margin-top: var(--space-4); }
+.cg-facts {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--space-6) 0 var(--space-3);
+  border-block: 1px solid var(--border); padding-block: var(--space-5); font-variant-numeric: tabular-nums;
+}
+.cg-facts > div + div { border-left: 1px solid var(--border); padding-left: var(--space-6); }
+.cg-facts dt, .cg-facts dd { margin: 0; color: var(--fg-3); font-size: var(--type-body); }
+.cg-facts dd:first-of-type { margin: var(--space-1) 0; color: var(--ink-1); font-size: var(--type-kpi); font-weight: 600; }

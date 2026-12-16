@@ -1,0 +1,12 @@
+[Unit]
+Description=Fill intermediate five-minute XAUUSD closes between the quarter-hour market jobs
+
+[Timer]
+# The existing market job handles :01, :16, :31 and :46. Check for a stored close first.
+OnCalendar=Mon..Fri *-*-* 10..23:06,11,21,26,36,41,51,56:45 Asia/Shanghai
+OnCalendar=Tue..Sat *-*-* 00..05:06,11,21,26,36,41,51,56:45 Asia/Shanghai
+Persistent=false
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

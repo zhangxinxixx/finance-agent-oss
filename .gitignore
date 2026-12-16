@@ -1,0 +1,138 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+*.egg
+dist/
+build/
+*.whl
+.venv/
+/.quickstart/
+venv/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+rclone.conf
+rclone.conf.*
+credentials.json
+client_secret*.json
+*.oauth.json
+/reference-drive/
+/configs/news-headlines.zh-CN.local.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+*.rej
+*.tmp
+*.temp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime data stays local, including newly introduced storage domains.
+# Versioned regression samples belong in tests/fixtures/, not storage/.
+/storage/**
+!/storage/raw/
+!/storage/raw/.gitkeep
+!/storage/parsed/
+!/storage/parsed/.gitkeep
+!/storage/features/
+!/storage/features/.gitkeep
+!/storage/outputs/
+!/storage/outputs/.gitkeep
+logs/
+
+# Local architecture analysis and language-server output.
+# Keep reviewed documentation in docs/ and generation evidence in workbench.
+/.codeboarding/
+
+# Test fixtures can be committed, but not large PDFs over 5MB
+tests/fixtures/**/*.pdf
+!tests/fixtures/cme/.gitkeep
+
+# Database
+*.db
+*.sqlite3
+
+# Redis dump
+dump.rdb
+
+# Playwright
+playwright-report/
+test-results/
+output/playwright-mcp/
+
+# Local runtime evidence / scratch output at repo root
+/output/
+
+# Legacy root-level parsed scratch dir (canonical path is storage/parsed/)
+/parsed/
+
+# Codex local state (keep reviewed .codex/skills tracked)
+!/.codex/
+/.codex/*
+!/.codex/skills/
+.codex-artifacts/
+.codewhale/
+
+# Local agent / Claude skill bundles
+# Keep reviewed project skills in version control; third-party binary bundles (e.g. impeccable) remain ignored.
+!/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/gold-market-analysis/
+!/.agents/skills/macro-rates-analysis/
+!/.agents/skills/liquidity-analysis/
+!/.agents/skills/gold-flow-analysis/
+!/.agents/skills/cme-gold-options-analysis/
+!/.agents/skills/sqlalchemy-db-models/
+!/.agents/skills/finance-agent-fa-dev/
+.claude/
+
+# CodeGraph local index
+.codegraph/
+
+# Local agent worktrees
+.worktrees/
+
+# Local generated market/archive artifacts
+/raw/
+
+# Local Hermes run staging and spike scripts
+.hermes/
+hermes/
+hermes/staging/
+scripts/spikes/
+.claude/settings.local.json
+
+# Local Dagster dev runs
+.tmp_dagster_home*/
+
+# Local frontend design/build scratch
+apps/frontend-web/dist-check/
+apps/frontend-web/public/design_ref.png
+design-system/
+
+# Local planning / prototype docs
+docs/archive/
+docs/superpowers/
+docs/dev/tasks/
+docs/dev/current-task.md
+docs/frontend/figma-make/
+docs/frontend/finanalytics-pro-design-system/
+docs/frontend/tasks/

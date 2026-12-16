@@ -1,0 +1,6 @@
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+.vitest/
+# CI installs from pnpm-lock.yaml.
+/package-lock.json

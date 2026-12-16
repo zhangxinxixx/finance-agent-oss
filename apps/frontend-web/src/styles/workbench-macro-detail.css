@@ -1,0 +1,129 @@
+.gold-macro-detail {
+  display: grid;
+  gap: var(--space-5, 20px);
+  min-width: 0;
+}
+
+.gold-macro-detail__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+}
+
+.gold-macro-detail__header > div { min-width: 0; }
+.gold-macro-detail__header p { margin-top: var(--space-1, 4px); }
+.gold-macro-detail__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5, 20px); min-width: 0; }
+.gold-macro-detail .analysis-chart-frame { min-width: 0; }
+
+.gold-macro-detail .workbench-analysis-loading,
+.gold-macro-detail .workbench-analysis-inline-warning {
+  padding: var(--space-3, 8px);
+  border-left: 2px solid var(--warn);
+  color: var(--fg-3, var(--fg-4));
+  font-size: var(--type-caption, var(--type-label));
+  line-height: var(--lh-body, 1.55);
+}
+
+.gold-macro-detail .workbench-analysis-inline-warning { margin-bottom: var(--space-3, 8px); }
+.gold-macro-detail .analysis-chart-empty strong,
+.gold-macro-detail .analysis-chart-empty span,
+.gold-macro-detail .analysis-chart-empty small { display: block; }
+.gold-macro-detail .analysis-chart-empty strong { color: var(--fg-2, var(--fg-3)); font-weight: 600; }
+.gold-macro-detail .analysis-chart-empty span,
+.gold-macro-detail .analysis-chart-empty small { margin-top: var(--space-1, 4px); }
+.gold-macro-detail .analysis-chart-empty small { color: var(--fg-4); }
+
+.gold-macro-detail .workbench-rate-visuals,
+.gold-macro-detail .workbench-macro-facets,
+.gold-macro-detail .workbench-policy-bars {
+  display: grid;
+  gap: var(--space-5, 12px);
+}
+
+.gold-macro-detail .workbench-rate-visuals > section { min-width: 0; }
+.gold-macro-detail .workbench-chart-subheading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3, 8px);
+  margin-bottom: var(--space-2, 4px);
+  color: var(--fg-2, var(--fg-3));
+  font-size: var(--type-caption, var(--type-label));
+}
+.gold-macro-detail .workbench-chart-subheading span { color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); }
+
+.gold-macro-detail .workbench-analysis-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.gold-macro-detail .workbench-analysis-svg text {
+  fill: var(--fg-3, var(--fg-4));
+  font-family: var(--font-ui);
+  font-size: var(--type-caption, var(--type-label));
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.gold-macro-detail .workbench-analysis-svg--rate-curve text { font-size: calc(var(--type-caption, 12px) * 1.3333); }
+.gold-macro-detail .workbench-axis-line { stroke: var(--border-strong, var(--border)); stroke-width: 1; }
+.gold-macro-detail .workbench-axis-label { fill: var(--fg-4) !important; }
+.gold-macro-detail .workbench-value-label { fill: var(--fg-1, var(--color-text-primary)) !important; font-weight: 600; }
+
+.gold-macro-detail .workbench-macro-facets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gold-macro-detail .workbench-macro-facet { display: grid; gap: var(--space-1, 4px); min-width: 0; }
+.gold-macro-detail .workbench-macro-facet > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2, 4px); }
+.gold-macro-detail .workbench-macro-facet > div > span { min-width: 0; overflow-wrap: anywhere; color: var(--fg-2, var(--fg-3)); font-size: var(--type-caption, var(--type-label)); }
+.gold-macro-detail .workbench-macro-facet small { color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); }
+.gold-macro-detail .workbench-macro-facet__plot { display: grid !important; grid-template-columns: max-content minmax(0, 1fr); align-items: stretch; gap: var(--space-2, 4px); min-width: 0; }
+.gold-macro-detail .workbench-macro-facet__range { display: flex; min-width: 42px; flex-direction: column; justify-content: space-between; color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); font-variant-numeric: tabular-nums lining-nums; line-height: var(--lh-body, 1.55); white-space: nowrap; }
+.gold-macro-detail .workbench-macro-facet__plot .workbench-analysis-svg { min-height: 56px; }
+.gold-macro-detail .workbench-macro-facets__footer { grid-column: 1 / -1; color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); line-height: var(--lh-body, 1.55); font-variant-numeric: tabular-nums lining-nums; }
+
+.gold-macro-detail .workbench-policy-bars { gap: var(--space-2, 4px); }
+.gold-macro-detail .workbench-policy-meeting-meta,
+.gold-macro-detail .workbench-policy-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1, 4px) var(--space-3, 8px);
+  color: var(--fg-4);
+  font-size: var(--type-caption, var(--type-label));
+  line-height: 1.35;
+}
+.gold-macro-detail .workbench-policy-axis { line-height: 1.2; font-variant-numeric: tabular-nums lining-nums; }
+.gold-macro-detail .workbench-policy-snapshot { display: grid; gap: var(--space-1, 4px); }
+.gold-macro-detail .workbench-policy-stack-legend { display: flex; flex-wrap: wrap; gap: var(--space-1, 4px) var(--space-2, 4px); color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); line-height: 1.3; }
+.gold-macro-detail .workbench-policy-stack-legend > span { display: inline-flex; align-items: center; gap: var(--space-1, 4px); }
+.gold-macro-detail .workbench-policy-swatch { width: var(--space-2, 4px); height: var(--space-2, 4px); flex: 0 0 var(--space-2, 4px); border-radius: var(--radius-pill, 999px); background: var(--chart-blue); }
+.gold-macro-detail .workbench-policy-swatch--at { background: var(--chart-emerald); }
+.gold-macro-detail .workbench-policy-swatch--above { background: var(--chart-purple); }
+.gold-macro-detail .workbench-policy-swatch--gap { border: 1px dashed var(--fg-4); background: transparent; }
+.gold-macro-detail .workbench-policy-snapshot__meta { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: var(--space-1, 4px) var(--space-3, 8px); color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); }
+.gold-macro-detail .workbench-policy-snapshot__meta > strong { color: var(--fg-1, var(--color-text-primary)); font-family: var(--font-mono); font-size: var(--type-label); font-variant-numeric: tabular-nums; }
+.gold-macro-detail .workbench-policy-snapshot__values { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: var(--space-1, 4px) var(--space-3, 8px); font-variant-numeric: tabular-nums; }
+.gold-macro-detail .workbench-policy-value--below { color: var(--chart-blue); }
+.gold-macro-detail .workbench-policy-value--at { color: var(--chart-emerald); }
+.gold-macro-detail .workbench-policy-value--above { color: var(--chart-purple); }
+.gold-macro-detail .workbench-policy-stack { display: flex; width: 100%; height: var(--space-6, 16px); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); background: var(--bg-hover, var(--border-faint)); }
+.gold-macro-detail .workbench-policy-segment { display: block; min-width: 0; flex: 0 0 var(--segment-width); border-right: 1px solid color-mix(in srgb, var(--bg-card) 55%, transparent); }
+.gold-macro-detail .workbench-policy-segment--below { background: var(--chart-blue); }
+.gold-macro-detail .workbench-policy-segment--at { background: var(--chart-emerald); }
+.gold-macro-detail .workbench-policy-segment--above { background: var(--chart-purple); }
+.gold-macro-detail .workbench-policy-segment--gap { border-right: 0; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border-strong) 4px 5px); }
+.gold-macro-detail .workbench-policy-snapshot__note { color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); font-variant-numeric: tabular-nums lining-nums; }
+.gold-macro-detail .workbench-policy-row-empty { min-height: var(--space-8, 20px); padding: var(--space-1, 4px) var(--space-2, 4px); border: 1px dashed var(--border); border-radius: var(--radius-sm, 6px); color: var(--fg-4); font-size: var(--type-caption, var(--type-label)); }
+
+@media (max-width: 1180px) {
+  .gold-macro-detail__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .gold-macro-detail__header { flex-direction: column; }
+  .gold-macro-detail .workbench-macro-facets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .gold-macro-detail .workbench-macro-facets { grid-template-columns: minmax(0, 1fr); }
+}

@@ -488,6 +488,7 @@ jobs:
           tests/worker/test_gold_macro_daily_postgres.py
           tests/database/test_calendar_migration_chain.py
           tests/database/test_calendar_insert_immutability.py
+          tests/api/test_flow_read_model_service.py
           tests/database/test_market_odds_results.py
           tests/database/test_market_odds_migration_chain.py
           tests/database/test_macro_results.py

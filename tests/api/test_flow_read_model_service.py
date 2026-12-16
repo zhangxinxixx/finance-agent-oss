@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -175,11 +174,10 @@ def test_get_does_not_flush_or_finish_caller_transaction(store, reader):
         flushes = []
         event.listen(caller, "before_flush", lambda *_: flushes.append(True))
         if reader == "latest":
-            view = market_monitor_routes.api_market_flow_latest(
-                flow_kind="official_etf", report_type=None, channel="market",
-                macro_result_id="macro-1", research_snapshot_id=None, at=None, db=caller,
-            )
+            view = get_latest_flow_view(caller, flow_kind="official_etf", macro_result_id="macro-1")
             assert view["result_id"] == result_id
+            summary = market_monitor_routes.api_market_funds_summary(db=caller)
+            assert summary["etf"]["funds"][0]["shares_outstanding"] == 0
         else:
             view = get_flow_history_view(caller, flow_kind="official_etf", limit=30)
             assert [item["result_id"] for item in view["items"]] == [result_id]
@@ -247,13 +245,15 @@ def test_sql_read_failure_does_not_poison_connection_bound_caller(request, store
             caller.add(SourceDimension(source_key="before-get", source_type="fixture", name="before"))
             caller.flush()
             transaction = caller.get_transaction()
-            with pytest.raises(HTTPException) as error:
-                market_monitor_routes.api_market_flow_latest(
-                    flow_kind="official_etf", report_type=None, channel="market",
-                    macro_result_id=None, research_snapshot_id=None, at=None, db=caller,
-                )
+            with pytest.raises(FlowReadError) as error:
+                get_latest_flow_view(caller, flow_kind="official_etf")
             assert error.value.status_code == 503
-            assert error.value.detail == "database_unavailable"
+            assert error.value.reason == "database_unavailable"
+            summary = market_monitor_routes.api_market_funds_summary(db=caller)
+            gld = summary["etf"]["funds"][0]
+            assert gld["status"] == "unavailable" and gld["shares_outstanding"] is None
+            assert gld["reason"] == "database_unavailable"
+            assert "official_etf: database_unavailable" in summary["warnings"]
             assert caller.get_transaction() is transaction
             assert transaction.is_active and outer.is_active
             # No caller rollback between the failed GET and these writes.
